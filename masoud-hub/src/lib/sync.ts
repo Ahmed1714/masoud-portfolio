@@ -1,7 +1,7 @@
 import { Network } from '@capacitor/network';
 import { App } from '@capacitor/app';
 import { db, onChange, SYNC_TABLES, type SyncMeta } from '../db';
-import { archivePage, upsertPage } from './notion';
+import { archivePage, ensureSchema, upsertPage } from './notion';
 import { getSettingsSync } from './settings';
 import { processRecordings } from './transcribe';
 
@@ -50,6 +50,7 @@ export async function syncNow(): Promise<void> {
       if (!dbId) continue;
       const tbl = db[table] as unknown as import('dexie').Table<SyncMeta, string>;
       const dirty = await tbl.where('dirty').equals(1).toArray();
+      if (dirty.length) await ensureSchema(table, dbId);
       for (const rec of dirty) {
         if (rec.deleted) {
           if (rec.notionId) await archivePage(rec.notionId);

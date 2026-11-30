@@ -12,12 +12,24 @@ export interface SyncMeta {
 }
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
+export type Repeat = 'none' | 'daily' | 'workdays' | 'weekly' | 'monthly';
+export interface CheckItem {
+  t: string;
+  d: 0 | 1;
+}
 export interface Task extends SyncMeta {
   title: string;
   notes?: string;
   status: TaskStatus;
   priority: 1 | 2 | 3;
-  due?: string; // yyyy-mm-dd
+  due?: string; // yyyy-mm-dd (first day for repeating tasks)
+  time?: string; // HH:mm
+  /** minutes before the time to remind (0 = at the time, 1440 = a day before) */
+  reminders?: number[];
+  repeat?: Repeat;
+  /** days a repeating task was completed */
+  doneDates?: string[];
+  checklist?: CheckItem[];
   project?: string;
 }
 

@@ -23,8 +23,10 @@ import { App } from './App';
 import { loadSettings } from './lib/settings';
 import { initSync } from './lib/sync';
 import { recoverInterrupted } from './lib/recorder';
+import { initReminders } from './lib/schedule';
 
 loadSettings().then(() => {
   recoverInterrupted().finally(initSync);
+  initReminders();
   createRoot(document.getElementById('root')!).render(<App />);
 });

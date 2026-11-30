@@ -8,6 +8,7 @@ import { AZKAR } from '../lib/azkar';
 import { toArabicDigits } from '../lib/quran';
 import { useWirdProgress } from '../lib/wird';
 import { TaskEditor, TaskRow } from './Tasks';
+import { agenda, isDoneOn } from '../lib/schedule';
 import type { Task } from '../db';
 import { Icon, Rule, type IconName } from '../components/brand';
 
@@ -29,7 +30,7 @@ function hijri() {
 
 const QUICK: { r: Route; ic: IconName; label: string }[] = [
   { r: 'journal', ic: 'journal', label: 'يومية' },
-  { r: 'expenses', ic: 'wallet', label: 'مصروف' },
+  { r: 'expenses', ic: 'wallet', label: 'مصروف جديد' },
   { r: 'ideas', ic: 'idea', label: 'فكرة' },
   { r: 'azkar', ic: 'azkar', label: 'أذكار' },
   { r: 'english', ic: 'english', label: 'إنجليزي' },
@@ -40,7 +41,11 @@ export function Home() {
   const s = getSettingsSync();
   const d = today();
   const [editing, setEditing] = useState<Partial<Task> | null>(null);
-  const tasks = useLiveQuery(() => db.tasks.filter((t) => !t.deleted && t.status !== 'done' && (!t.due || t.due <= d)).toArray(), [d]) ?? [];
+  const allTasks = useLiveQuery(() => db.tasks.filter((t) => !t.deleted).toArray(), [d]) ?? [];
+  const tasks = [
+    ...agenda(allTasks, d).filter((t) => !isDoneOn(t, d)),
+    ...allTasks.filter((t) => (t.repeat ?? 'none') === 'none' && t.status !== 'done' && (!t.due || t.due < d)),
+  ];
   const month = useLiveQuery(
     () =>
       db.expenses
@@ -99,8 +104,7 @@ export function Home() {
         </button>
       </div>
       {tasks
-        .sort((a, b) => a.priority - b.priority)
-        .slice(0, 5)
+        .slice(0, 6)
         .map((t) => (
           <TaskRow key={t.id} t={t} onOpen={setEditing} />
         ))}
@@ -127,7 +131,7 @@ export function Home() {
       <div className="section-title"><span>Shortcuts · وصول سريع</span></div>
       <div className="tiles">
         {QUICK.map((q) => (
-          <button key={q.r} className="tile" onClick={() => go(q.r)}>
+          <button key={q.r} className="tile" onClick={() => (q.r === 'expenses' ? (location.hash = '#/expenses?new=1') : go(q.r))}>
             <span className="ic"><Icon name={q.ic} size={26} stroke={1.3} /></span>
             {q.label}
           </button>

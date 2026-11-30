@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, deleteRecord, saveRecord, today, type Expense } from '../db';
+import { db, deleteRecord, getKV, saveRecord, setKV, today, type Expense } from '../db';
+import { go } from '../router';
 import { Chips, Empty, fmtDate, fmtMoney, MicAppend, Sheet, toast } from '../components/ui';
 import { getSettingsSync } from '../lib/settings';
 
@@ -96,6 +97,12 @@ export function Expenses() {
     items.filter((x) => x.type === 'expense').reduce<Record<string, number>>((m, x) => ((m[x.category] = (m[x.category] ?? 0) + x.amount), m), {}),
   ).sort((a, b) => b[1] - a[1]);
   const months = [...new Set([monthKey(today()), ...all.map((x) => monthKey(x.date))])].sort().reverse().slice(0, 12);
+  const budget = useLiveQuery(() => getKV<number>('budget', 0), []) ?? 0;
+  const linked = Boolean(s.notion.token && s.notion.dbs.expenses);
+  const pending = all.filter((x) => x.dirty === 1).length;
+  useEffect(() => {
+    if (location.hash.includes('new=1')) setEditing({});
+  }, []);
 
   return (
     <>
@@ -106,6 +113,34 @@ export function Expenses() {
           </button>
         ))}
       </div>
+      <div className={`card notion-status ${linked ? 'ok' : ''}`} onClick={() => !linked && go('settings')}>
+        {linked ? (
+          <>✓ متربط بـ Notion — كل عملية بتتبعت لوحدها{pending ? ` (${pending} مستنية النت)` : ''}</>
+        ) : (
+          <>🔗 اربط المصروفات بـ Notion عشان كل عملية تتسجل هناك على طول ←</>
+        )}
+      </div>
+      {month === monthKey(today()) && (
+        <div className="card" onClick={() => {
+          const v = prompt('ميزانية الشهر؟', budget ? String(budget) : '');
+          if (v !== null) setKV('budget', Math.max(0, Number(v) || 0));
+        }}>
+          <div className="row">
+            <div className="grow">
+              <div className="muted">ميزانية الشهر</div>
+              <div style={{ fontSize: 18 }}>
+                {budget ? `${fmtMoney(spent, s.currency)} من ${fmtMoney(budget, s.currency)}` : 'دوس وحدد ميزانية'}
+              </div>
+            </div>
+            {budget > 0 && <span className={`tag ${spent > budget ? 'p1' : 'teal'}`}>{spent > budget ? 'عديت الميزانية' : `فاضل ${fmtMoney(budget - spent, s.currency)}`}</span>}
+          </div>
+          {budget > 0 && (
+            <div className="progress" style={{ marginTop: 8 }}>
+              <i style={{ width: `${Math.min(100, (spent / budget) * 100)}%`, background: spent > budget ? 'var(--red)' : undefined }} />
+            </div>
+          )}
+        </div>
+      )}
       <div className="grid3">
         <div className="stat">
           <div className="v" style={{ color: 'var(--red)', fontSize: 17 }}>{fmtMoney(spent, s.currency)}</div>

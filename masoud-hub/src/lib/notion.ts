@@ -55,7 +55,20 @@ const paragraphs = (s: string) =>
     .slice(0, 90)
     .map((p) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: text(p) } }));
 
+const todos = (items: { t: string; d: 0 | 1 }[]) =>
+  items.slice(0, 90).map((c) => ({ object: 'block', type: 'to_do', to_do: { rich_text: text(c.t), checked: !!c.d } }));
+
 const STATUS_AR: Record<string, string> = { todo: 'لسه', doing: 'شغال', done: 'خلص' };
+const REPEAT_AR: Record<string, string> = { none: 'مرة واحدة', daily: 'كل يوم', workdays: 'أيام الشغل', weekly: 'كل أسبوع', monthly: 'كل شهر' };
+
+/** ISO date-time with the phone's UTC offset, so Notion shows the same local time. */
+function withTime(day: string, time: string) {
+  const off = -new Date(`${day}T${time}:00`).getTimezoneOffset();
+  const sign = off >= 0 ? '+' : '-';
+  const hh = String(Math.floor(Math.abs(off) / 60)).padStart(2, '0');
+  const mm = String(Math.abs(off) % 60).padStart(2, '0');
+  return `${day}T${time}:00${sign}${hh}:${mm}`;
+}
 const PRIORITY_AR: Record<number, string> = { 1: 'عالية', 2: 'متوسطة', 3: 'منخفضة' };
 const CONTENT_AR: Record<string, string> = { idea: 'فكرة', draft: 'مسودة', scheduled: 'متجدول', published: 'اتنشر' };
 
@@ -68,6 +81,9 @@ export const SCHEMAS: Record<SyncTableName, { title: string; properties: Record<
       Status: { select: { options: Object.values(STATUS_AR).map((name) => ({ name })) } },
       Priority: { select: { options: Object.values(PRIORITY_AR).map((name) => ({ name })) } },
       Due: { date: {} },
+      Time: { rich_text: {} },
+      Repeat: { select: {} },
+      Checklist: { rich_text: {} },
       Project: { select: {} },
       Notes: { rich_text: {} },
     },
@@ -105,7 +121,7 @@ export const SCHEMAS: Record<SyncTableName, { title: string; properties: Record<
 
 type AnyRec = Task | JournalEntry | Expense | Idea | ContentItem;
 
-function toProps(table: SyncTableName, r: AnyRec): { props: Record<string, unknown>; body?: string } {
+function toProps(table: SyncTableName, r: AnyRec): { props: Record<string, unknown>; body?: string; checklist?: { t: string; d: 0 | 1 }[] } {
   switch (table) {
     case 'tasks': {
       const t = r as Task;
@@ -114,10 +130,14 @@ function toProps(table: SyncTableName, r: AnyRec): { props: Record<string, unkno
           Name: title(t.title),
           Status: select(STATUS_AR[t.status]),
           Priority: select(PRIORITY_AR[t.priority]),
-          Due: date(t.due),
+          Due: date(t.due && t.time && (t.repeat ?? 'none') === 'none' ? withTime(t.due, t.time) : t.due),
+          Time: rich(t.time),
+          Repeat: select(REPEAT_AR[t.repeat ?? 'none']),
+          Checklist: rich((t.checklist ?? []).map((c) => `${c.d ? '☑' : '☐'} ${c.t}`).join('\n')),
           Project: select(t.project),
           Notes: rich(t.notes),
         },
+        checklist: t.checklist,
       };
     }
     case 'journal': {
@@ -179,7 +199,7 @@ export async function createDatabase(table: SyncTableName, parentPageId: string)
 
 /** Creates or updates the Notion page for one record. Returns the page id. */
 export async function upsertPage(table: SyncTableName, dbId: string, rec: AnyRec): Promise<string> {
-  const { props, body } = toProps(table, rec);
+  const { props, body, checklist } = toProps(table, rec);
   if (rec.notionId) {
     try {
       await call(`/pages/${rec.notionId}`, 'PATCH', { properties: props, archived: false });
@@ -192,9 +212,21 @@ export async function upsertPage(table: SyncTableName, dbId: string, rec: AnyRec
   const res = await call<{ id: string }>('/pages', 'POST', {
     parent: { database_id: dbId },
     properties: props,
-    ...(body ? { children: paragraphs(body) } : {}),
+    ...(body ? { children: paragraphs(body) } : checklist?.length ? { children: todos(checklist) } : {}),
   });
   return res.id;
+}
+
+const ensured = new Set<string>();
+/** Adds any properties this app version uses to an existing database (older databases miss the new columns). */
+export async function ensureSchema(table: SyncTableName, dbId: string) {
+  if (ensured.has(dbId)) return;
+  const { title: _t, properties } = SCHEMAS[table];
+  void _t;
+  const db = await call<{ properties: Record<string, { type: string }> }>(`/databases/${dbId}`, 'GET');
+  const missing = Object.fromEntries(Object.entries(properties).filter(([k]) => !(k in db.properties)));
+  if (Object.keys(missing).length) await call(`/databases/${dbId}`, 'PATCH', { properties: missing });
+  ensured.add(dbId);
 }
 
 export async function archivePage(pageId: string) {
