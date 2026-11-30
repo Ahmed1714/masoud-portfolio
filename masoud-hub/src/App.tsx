@@ -18,6 +18,8 @@ import { Content } from './screens/Content';
 import { Social } from './screens/Social';
 import { SettingsScreen } from './screens/Settings';
 import { More } from './screens/More';
+import { HealthScreen } from './screens/Health';
+import { LockScreen } from './components/LockScreen';
 
 const TABS: { id: Route; label: string; ic: IconName }[] = [
   { id: 'home', label: 'الرئيسية', ic: 'home' },
@@ -42,6 +44,7 @@ const SCREENS: Record<Route, () => React.JSX.Element> = {
   content: Content,
   social: Social,
   settings: SettingsScreen,
+  health: HealthScreen,
   more: More,
 };
 
@@ -125,6 +128,7 @@ export function App() {
         ))}
       </nav>
       <PlayerBar />
+      <LockScreen />
       <ToastHost />
       {intro && (
         <Intro

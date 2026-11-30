@@ -13,6 +13,7 @@ export type Route =
   | 'english'
   | 'content'
   | 'social'
+  | 'health'
   | 'settings';
 
 export const TITLES: Record<Route, string> = {
@@ -28,6 +29,7 @@ export const TITLES: Record<Route, string> = {
   english: 'الإنجليزي',
   content: 'صناعة المحتوى',
   social: 'السوشيال ميديا',
+  health: 'الصحة',
   settings: 'الإعدادات',
 };
 

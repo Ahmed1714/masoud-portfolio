@@ -36,8 +36,40 @@ jobs:
           npm run build
           npx cap sync android
 
+      # A fixed signing key keeps every new APK installable over the old one, so app data
+      # survives updates. The key is created once, encrypted (PKCS12) with the
+      # MASOUD_KEY_PASSWORD repository secret, and kept on the masoud-hub-signing branch.
+      # Without the secret the build still works, signed with a throwaway debug key.
+      - name: Signing key
+        env:
+          PW: ${{ secrets.MASOUD_KEY_PASSWORD }}
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$PW" ]; then
+            echo "::warning title=Updates will need a reinstall::Add the MASOUD_KEY_PASSWORD secret so every APK is signed with the same key."
+            exit 0
+          fi
+          KS="$RUNNER_TEMP/masoud-hub.p12"
+          if git fetch -q origin masoud-hub-signing 2>/dev/null && git show origin/masoud-hub-signing:masoud-hub.p12 > "$KS" 2>/dev/null; then
+            echo "Using the existing signing key"
+          else
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias masoudhub -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PW" -keypass "$PW" -dname "CN=Masoud Hub, O=Masoud, C=EG"
+            d=$(mktemp -d) && cp "$KS" "$d/masoud-hub.p12" && cd "$d"
+            printf 'Signing key for Masoud Hub, PKCS12 encrypted with a repository secret.\nDo not delete: new APKs must be signed with it to update the installed app.\n' > README.md
+            git init -q && git checkout -q -b masoud-hub-signing && git add . \
+              && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Add encrypted signing key" \
+              && git push -q "https://x-access-token:${TOKEN}@github.com/${REPO}.git" masoud-hub-signing
+            echo "Created a new signing key"
+          fi
+          echo "MASOUD_KEYSTORE=$KS" >> "$GITHUB_ENV"
+          echo "MASOUD_KEY_PASSWORD=$PW" >> "$GITHUB_ENV"
+
       - name: Build APK
         working-directory: masoud-hub/android
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           chmod +x gradlew
@@ -58,7 +90,7 @@ jobs:
           tag_name: masoud-hub-latest
           name: Masoud Hub (آخر نسخة)
           body: |
-            حمّل **MasoudHub.apk** من تحت وسطّبه على الموبايل.
+            حمّل **MasoudHub.apk** من تحت وسطّبه على الموبايل — بيتسطّب فوق النسخة القديمة وبياناتك بتفضل.
             Build #${{ github.run_number }} — ${{ github.sha }}
           make_latest: true
           files: masoud-hub/MasoudHub.apk

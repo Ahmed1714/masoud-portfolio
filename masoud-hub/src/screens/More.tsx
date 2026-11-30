@@ -13,10 +13,11 @@ const GROUPS: { title: string; items: { r: Route; ic: IconName; label: string }[
     ],
   },
   {
-    title: 'Soul · الروح',
+    title: 'Soul & Body · الروح والصحة',
     items: [
       { r: 'quran', ic: 'quran', label: 'القرآن' },
       { r: 'azkar', ic: 'azkar', label: 'الأذكار' },
+      { r: 'health', ic: 'heart', label: 'الصحة' },
     ],
   },
   {

@@ -24,9 +24,13 @@ import { loadSettings } from './lib/settings';
 import { initSync } from './lib/sync';
 import { recoverInterrupted } from './lib/recorder';
 import { initReminders } from './lib/schedule';
+import { initLock } from './lib/lock';
+import { planWaterReminders } from './lib/health';
 
-loadSettings().then(() => {
+loadSettings().then(async () => {
+  await initLock();
   recoverInterrupted().finally(initSync);
   initReminders();
+  planWaterReminders().catch(() => {});
   createRoot(document.getElementById('root')!).render(<App />);
 });

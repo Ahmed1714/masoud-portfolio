@@ -488,3 +488,31 @@ body:has(.reader) .player-bar { z-index: 70; bottom: calc(env(safe-area-inset-bo
 
 .notion-status { font-size: 13px; color: var(--gold); border-color: var(--gold-dim); }
 .notion-status.ok { color: var(--teal); border-color: transparent; background: var(--teal-dim); }
+
+/* ================= LOCK ================= */
+.lock { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; overflow: hidden; }
+.pin-dots { display: flex; gap: 14px; margin: 26px 0 30px; }
+.pin-dots i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--gold-dim); transition: all .2s; }
+.pin-dots i.on { background: var(--gold); border-color: var(--gold); }
+.pin-dots.shake { animation: shake .4s; }
+@keyframes shake { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+.keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 16px; direction: ltr; }
+.keypad button { width: 72px; height: 72px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); font-size: 26px; font-family: 'DM Sans', sans-serif; font-weight: 300; color: var(--white); }
+.keypad button:active { background: var(--gold-glow); border-color: var(--gold-dim); }
+
+/* ================= HEALTH ================= */
+.water-card .glass { --fill: 0%; position: relative; width: 74px; height: 96px; border: 2px solid rgba(74,168,255,.6); border-top: none; border-radius: 4px 4px 18px 18px; overflow: hidden; margin-inline-end: 14px; display: grid; place-items: center; }
+.glass-water { position: absolute; left: 0; right: 0; bottom: 0; height: var(--fill); background: linear-gradient(180deg, #59b7ff, #2a7de1); transition: height .6s var(--ease); }
+.glass span { position: relative; font-family: 'DM Mono', monospace; font-size: 13px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.bars7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 14px; }
+.bar7 { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bar7-track { position: relative; width: 100%; height: 70px; background: var(--white-ghost); border-radius: 4px; overflow: hidden; display: flex; align-items: flex-end; }
+.bar7-track i { display: block; width: 100%; border-radius: 4px; transition: height .5s var(--ease); }
+.goal-line { position: absolute; left: 0; right: 0; height: 1px; background: rgba(248,245,240,.35); }
+.bar7 small { font-size: 11px; color: var(--white-dim); }
+
+/* ================= AI CONNECT ================= */
+.ai-cards { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+.ai-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+.ai-card.ok { border-color: rgba(61,216,203,.4); }
+details.card summary { cursor: pointer; }

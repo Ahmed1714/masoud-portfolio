@@ -9,6 +9,46 @@ import { toArabicDigits } from '../lib/quran';
 import { useWirdProgress } from '../lib/wird';
 import { TaskEditor, TaskRow } from './Tasks';
 import { agenda, isDoneOn } from '../lib/schedule';
+import { addWater, cachedSteps, getHealthPrefs, getWater } from '../lib/health';
+
+function HealthMini() {
+  const water = useLiveQuery(() => getWater(), []) ?? 0;
+  const prefs = useLiveQuery(() => getHealthPrefs(), []);
+  const steps = useLiveQuery(() => cachedSteps(), []) ?? [];
+  const goal = prefs?.waterGoalMl ?? 2500;
+  const todaySteps = steps[steps.length - 1]?.steps;
+  return (
+    <div className="grid2" style={{ marginTop: 10 }}>
+      <div className="card" style={{ marginBottom: 0 }}>
+        <div className="row" onClick={() => go('health')}>
+          <Icon name="drop" size={16} style={{ color: '#4aa8ff' }} />
+          <span className="muted grow">المية</span>
+        </div>
+        <div className="row" style={{ marginTop: 6 }}>
+          <div className="grow" style={{ fontSize: 18 }} onClick={() => go('health')}>
+            {(water / 1000).toFixed(1)}<span className="muted"> / {goal / 1000} لتر</span>
+          </div>
+          <button className="btn sm primary" onClick={() => addWater(prefs?.glassMl ?? 250)} aria-label="كوباية مية">
+            +💧
+          </button>
+        </div>
+        <div className="progress" style={{ marginTop: 8 }}>
+          <i style={{ width: `${Math.min(100, (water / goal) * 100)}%` }} />
+        </div>
+      </div>
+      <div className="card" style={{ marginBottom: 0 }} onClick={() => go('health')}>
+        <div className="row">
+          <Icon name="heart" size={16} style={{ color: 'var(--red)' }} />
+          <span className="muted grow">الخطوات</span>
+        </div>
+        <div style={{ fontSize: 18, marginTop: 6 }}>{todaySteps != null ? todaySteps.toLocaleString('ar-EG') : 'اربط الساعة'}</div>
+        <div className="progress" style={{ marginTop: 8 }}>
+          <i style={{ width: `${Math.min(100, ((todaySteps ?? 0) / (prefs?.stepsGoal ?? 8000)) * 100)}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
 import type { Task } from '../db';
 import { Icon, Rule, type IconName } from '../components/brand';
 
@@ -96,6 +136,8 @@ export function Home() {
           </div>
         </div>
       </div>
+
+      <HealthMini />
 
       <div className="section-title">
         <span>Today · مهام النهارده ({tasks.length})</span>

@@ -1,4 +1,4 @@
-import { db, type AudioChunk } from '../db';
+import { db, saveRecord, type AudioChunk, type JournalEntry } from '../db';
 import { getSettingsSync } from './settings';
 
 /**
@@ -128,6 +128,19 @@ async function transcribeChunk(c: AudioChunk, lang: string, who: Transcriber) {
   return who === 'gemini' ? transcribeGemini(wav, lang) : transcribeOpenAI(wav, lang);
 }
 
+export const PENDING_TEXT = '⏳ اليومية اتسجلت بالصوت — هتتكتب هنا لوحدها أول ما يبقى فيه نت.';
+
+/** Put a finished transcript where it was meant to go (e.g. the journal entry it was recorded for). */
+async function deliver(target: { table: 'journal'; id: string } | undefined, text: string) {
+  if (!target || !text) return;
+  if (target.table === 'journal') {
+    const e = await db.journal.get(target.id);
+    if (!e || e.deleted) return;
+    const body = e.body.includes(PENDING_TEXT) ? e.body.replace(PENDING_TEXT, text) : `${e.body}\n\n${text}`;
+    await saveRecord<JournalEntry>('journal', { ...e, body: body.trim() });
+  }
+}
+
 let running = false;
 
 /** Transcribes every pending recording. Safe to call repeatedly (e.g. whenever the internet comes back). */
@@ -148,13 +161,12 @@ export async function processRecordings(): Promise<void> {
           await db.audioChunks.update(c.id, { text });
         }
         const done = await db.audioChunks.where('recId').equals(rec.id).sortBy('idx');
-        await db.recordings.update(rec.id, {
-          status: 'done',
-          text: done
-            .map((c) => c.text ?? '')
-            .filter(Boolean)
-            .join('\n\n'),
-        });
+        const text = done
+          .map((c) => c.text ?? '')
+          .filter(Boolean)
+          .join('\n\n');
+        await db.recordings.update(rec.id, { status: 'done', text });
+        await deliver(rec.target, text);
       } catch (e) {
         await db.recordings.update(rec.id, { status: 'error', error: e instanceof Error ? e.message : String(e) });
         if (!navigator.onLine) break;

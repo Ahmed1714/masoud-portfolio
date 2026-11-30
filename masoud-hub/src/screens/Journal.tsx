@@ -4,6 +4,8 @@ import { db, deleteRecord, saveRecord, today, type JournalEntry } from '../db';
 import { Empty, fmtDate, LangPicker, MicAppend, Sheet, toast } from '../components/ui';
 import { aiComplete, aiReady, parseJSON, prompts } from '../lib/ai';
 import type { SpeechLang } from '../lib/speech';
+import { RecorderPanel } from './Voice';
+import { activeTranscriber, PENDING_TEXT, processRecordings } from '../lib/transcribe';
 
 const MOODS = ['😄', '🙂', '😐', '😔', '😤', '🤲', '🔥', '😴'];
 
@@ -83,7 +85,31 @@ function Editor({ entry, onClose }: { entry: Partial<JournalEntry>; onClose: () 
   );
 }
 
+/** Talk as long as you want: the recording is kept offline and becomes the journal text when there is internet. */
+function VoiceJournal({ onClose }: { onClose: () => void }) {
+  const [lang, setLang] = useState<SpeechLang>('ar-EG');
+  return (
+    <Sheet title="🎙 احكي يومك بصوتك" onClose={onClose}>
+      <div className="muted" style={{ marginBottom: 10 }}>
+        اتكلم براحتك من غير حد للوقت — حتى من غير نت. لما تخلص اليومية بتتحفظ، والكلام بيتكتب فيها لوحده أول ما النت يكون موجود.
+      </div>
+      <LangPicker value={lang} onChange={setLang} />
+      <div style={{ height: 10 }} />
+      <RecorderPanel
+        lang={lang}
+        onRecorded={async (recId) => {
+          const id = await saveRecord<JournalEntry>('journal', { date: today(), title: `يومية ${fmtDate(today())} 🎙`, body: PENDING_TEXT, mood: undefined });
+          await db.recordings.update(recId, { target: { table: 'journal', id } });
+          if (activeTranscriber() && navigator.onLine) processRecordings();
+          onClose();
+        }}
+      />
+    </Sheet>
+  );
+}
+
 export function Journal() {
+  const [voice, setVoice] = useState(false);
   const [editing, setEditing] = useState<Partial<JournalEntry> | null>(null);
   const [q, setQ] = useState('');
   const entries = useLiveQuery(() => db.journal.orderBy('date').reverse().filter((x) => !x.deleted).toArray(), []) ?? [];
@@ -108,9 +134,14 @@ export function Journal() {
           <h3>🔥 {streak} يوم ورا بعض</h3>
           <div className="muted">{entries.length} يومية مكتوبة</div>
         </div>
-        <button className="btn primary" onClick={() => setEditing({ date: today() })}>
-          اكتب النهارده
-        </button>
+        <div className="stack" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <button className="btn primary" onClick={() => setVoice(true)}>
+            🎙 احكي بصوتك
+          </button>
+          <button className="btn sm" onClick={() => setEditing({ date: today() })}>
+            ✍️ اكتب
+          </button>
+        </div>
       </div>
       <input placeholder="🔍 دوّر في اليوميات" value={q} onChange={(e) => setQ(e.target.value)} />
       <div style={{ marginTop: 12 }}>
@@ -136,6 +167,7 @@ export function Journal() {
         +
       </button>
       {editing && <Editor entry={editing} onClose={() => setEditing(null)} />}
+      {voice && <VoiceJournal onClose={() => setVoice(false)} />}
     </>
   );
 }

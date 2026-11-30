@@ -12,9 +12,12 @@ dependencies {
     implementation project(':capacitor-community-speech-recognition')
     implementation project(':capacitor-community-text-to-speech')
     implementation project(':capacitor-app')
+    implementation project(':capacitor-filesystem')
     implementation project(':capacitor-local-notifications')
     implementation project(':capacitor-network')
     implementation project(':capacitor-share')
+    implementation project(':capgo-capacitor-health')
+    implementation project(':capgo-capacitor-native-biometric')
     implementation project(':mediagrid-capacitor-native-audio')
 
 }

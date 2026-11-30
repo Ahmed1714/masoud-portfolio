@@ -49,7 +49,7 @@ function Meter({ handle }: { handle: RecorderHandle | null }) {
   );
 }
 
-function RecorderPanel({ lang, onRecorded }: { lang: SpeechLang; onRecorded: (id: string) => void }) {
+export function RecorderPanel({ lang, onRecorded }: { lang: SpeechLang; onRecorded: (id: string) => void | Promise<void> }) {
   const [handle, setHandle] = useState<RecorderHandle | null>(null);
   const [paused, setPaused] = useState(false);
   const [, force] = useState(0);
@@ -73,7 +73,7 @@ function RecorderPanel({ lang, onRecorded }: { lang: SpeechLang; onRecorded: (id
     const rec = await handle.stop();
     setHandle(null);
     if (!rec) return;
-    onRecorded(rec.id);
+    await onRecorded(rec.id);
     if (!activeTranscriber()) toast('اتسجّل ✔ — اربط Gemini أو OpenAI عشان يتحول لكتابة');
     else if (!navigator.onLine) toast('اتسجّل ✔ — هيتحول لكتابة أول ما النت يرجع');
     else {

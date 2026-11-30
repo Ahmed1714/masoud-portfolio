@@ -108,6 +108,8 @@ export interface Recording {
   text?: string;
   error?: string;
   lang: string;
+  /** where the transcript goes when ready, e.g. a journal entry */
+  target?: { table: 'journal'; id: string };
 }
 export interface AudioChunk {
   id: string;

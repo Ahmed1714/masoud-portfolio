@@ -7,8 +7,9 @@ android {
         applicationId "com.masoud.hub"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI passes the run number so every new APK installs as an update of the old one.
+        versionCode (System.getenv("BUILD_NUMBER") ?: "1").toInteger()
+        versionName "1.2." + (System.getenv("BUILD_NUMBER") ?: "0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,7 +17,25 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // One fixed signing key for every build (created once by CI, encrypted with the
+    // MASOUD_KEY_PASSWORD repository secret), so updates install over the old app and keep its data.
+    signingConfigs {
+        if (System.getenv("MASOUD_KEYSTORE")) {
+            masoud {
+                storeFile file(System.getenv("MASOUD_KEYSTORE"))
+                storeType "pkcs12"
+                storePassword System.getenv("MASOUD_KEY_PASSWORD")
+                keyAlias "masoudhub"
+                keyPassword System.getenv("MASOUD_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (System.getenv("MASOUD_KEYSTORE")) {
+                signingConfig signingConfigs.masoud
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

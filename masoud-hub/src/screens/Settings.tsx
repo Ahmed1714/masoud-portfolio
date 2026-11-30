@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Share } from '@capacitor/share';
 import { db, SYNC_TABLES } from '../db';
 import { Chips, toast } from '../components/ui';
 import { Logo } from '../components/brand';
+import { AIConnect, BackupCard, SecurityCard } from './SettingsExtras';
 import { aiComplete, PROVIDER_LABEL } from '../lib/ai';
 import { createDatabase, extractNotionId, SCHEMAS, testConnection } from '../lib/notion';
 import { getSettingsSync, saveSettings, type AIProvider, type Settings } from '../lib/settings';
@@ -59,32 +59,6 @@ export function SettingsScreen() {
     }
   };
 
-  const exportData = async () => {
-    const dump: Record<string, unknown> = { app: 'masoud-hub', version: 1, exportedAt: new Date().toISOString() };
-    for (const t of db.tables) dump[t.name] = t.name === 'kv' ? (await t.toArray()).filter((r) => r.key !== 'settings') : await t.toArray();
-    const json = JSON.stringify(dump);
-    try {
-      await Share.share({ title: 'Masoud Hub backup', text: json });
-    } catch {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      a.download = `masoud-hub-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-    }
-  };
-  const importData = async (file: File) => {
-    try {
-      const dump = JSON.parse(await file.text());
-      if (dump.app !== 'masoud-hub') throw new Error('الملف ده مش نسخة احتياطية من التطبيق');
-      await db.transaction('rw', db.tables, async () => {
-        for (const t of db.tables) if (Array.isArray(dump[t.name])) await t.bulkPut(dump[t.name]);
-      });
-      toast('✔ اترجعت البيانات');
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'ملف غلط');
-    }
-  };
-
   const keyField = (label: string, value: string, onChange: (v: string) => void, placeholder: string) => (
     <>
       <label>{label}</label>
@@ -108,9 +82,11 @@ export function SettingsScreen() {
         <input value={s.expenseCategories.join('، ')} onChange={(e) => update({ ...s, expenseCategories: e.target.value.split(/[،,]/).map((x) => x.trim()).filter(Boolean) })} />
       </div>
 
-      <div className="card">
-        <h3>🤖 الذكاء الاصطناعي</h3>
-        <div className="muted">اختار المزوّد الأساسي. المفاتيح بتتحفظ على موبايلك بس.</div>
+      <AIConnect />
+
+      <details className="card">
+        <summary style={{ fontWeight: 500 }}>🤖 إعدادات الذكاء الاصطناعي المتقدمة</summary>
+        <div className="muted" style={{ marginTop: 8 }}>اختار المزوّد الأساسي. المفاتيح بتتحفظ على موبايلك بس.</div>
         <div style={{ marginTop: 10 }}>
           <Chips
             options={(Object.keys(PROVIDER_LABEL) as AIProvider[]).map((id) => ({ id, label: PROVIDER_LABEL[id] }))}
@@ -149,7 +125,7 @@ export function SettingsScreen() {
         <button className="btn sm teal" style={{ marginTop: 12 }} disabled={busy === 'ai'} onClick={testAI}>
           {busy === 'ai' ? '…' : 'جرّب الاتصال'}
         </button>
-      </div>
+      </details>
 
       <div className="card">
         <h3>🎙 تحويل التسجيلات لكتابة</h3>
@@ -218,22 +194,11 @@ export function SettingsScreen() {
         </button>
       </div>
 
-      <div className="card">
-        <h3>💾 نسخة احتياطية</h3>
-        <div className="muted">كل بياناتك متخزنة على الموبايل. خد نسخة احتياطية كل فترة.</div>
-        <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn sm" onClick={exportData}>
-            ⬇ تصدير
-          </button>
-          <label className="btn sm" style={{ margin: 0, color: 'inherit', fontSize: 13 }}>
-            ⬆ استيراد
-            <input type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importData(e.target.files[0])} />
-          </label>
-        </div>
-      </div>
+      <SecurityCard />
+      <BackupCard />
       <div className="muted" style={{ textAlign: 'center', margin: '20px 0' }}>
         <Logo size={40} />
-        <div className="eyebrow" style={{ marginTop: 8 }}>Masoud Hub · v1.1</div>
+        <div className="eyebrow" style={{ marginTop: 8 }}>Masoud Hub · v1.2</div>
       </div>
     </>
   );
