@@ -1,286 +1,437 @@
-import { useEffect, useRef, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db, getKV, setKV, today, uid } from '../db';
-import { Empty, toast } from '../components/ui';
-import { audioUrl, fromGlobal, globalIndex, JUZ_STARTS, juzOf, loadQuran, toArabicDigits, TOTAL_AYAHS, type Surah } from '../lib/quran';
+import { useEffect, useMemo, useState } from 'react';
+import { Chips, Empty, toast } from '../components/ui';
+import { Icon } from '../components/brand';
+import { loadMushaf, type Mushaf } from '../lib/mushaf';
+import { JUZ_STARTS, toArabicDigits } from '../lib/quran';
+import { attachMushaf, playPlan } from '../lib/player';
+import { CAIRO_RADIO, loadRadios, RECITERS, reciterById, surahUrl, type Radio } from '../lib/reciters';
 import { getSettingsSync, saveSettings } from '../lib/settings';
+import { isDue, setHifz, useHifz, useWirdProgress } from '../lib/wird';
+import { Reader } from './quran/Reader';
 
-export interface QuranPos {
-  s: number;
-  a: number;
+type Tab = 'wird' | 'hifz' | 'listen' | 'radio';
+
+function params() {
+  const p = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  return { read: Number(p.get('read')) || 0, mode: (p.get('mode') as 'read' | 'hifz') ?? 'read', tab: (p.get('tab') as Tab) || null };
 }
-
-export function useWird() {
-  const pos = useLiveQuery(() => getKV<QuranPos>('quranPos', { s: 1, a: 0 }), []);
-  const todayRead = useLiveQuery(async () => (await db.quranLog.where('date').equals(today()).toArray()).reduce((a, b) => a + b.ayahs, 0), []) ?? 0;
-  const khatmas = useLiveQuery(() => getKV<number>('khatmas', 0), []) ?? 0;
-  const target = Math.ceil(TOTAL_AYAHS / getSettingsSync().quran.khatmaDays);
-  return { pos, todayRead, target, khatmas };
-}
-
-const MAX_SESSION = 700;
-
-/** Moves the reading bookmark and logs the ayahs read since the previous bookmark. */
-async function markReached(q: Surah[], s: number, a: number) {
-  const prev = await getKV<QuranPos | null>('quranPos', null);
-  const prevIdx = !prev || prev.a === 0 ? 0 : globalIndex(q, prev.s, prev.a);
-  const idx = globalIndex(q, s, a);
-  // First bookmark, or a big jump (more than ~3 juz), just moves the bookmark without counting it as read.
-  const delta = prev && idx - prevIdx <= MAX_SESSION ? idx - prevIdx : 0;
-  if (delta > 0) {
-    await db.quranLog.add({ id: uid(), date: today(), ayahs: delta, from: `${prev!.s}:${prev!.a + 1}`, to: `${s}:${a}` });
-  }
-  if (idx >= TOTAL_AYAHS) {
-    await setKV('khatmas', (await getKV<number>('khatmas', 0)) + 1);
-    await setKV('quranPos', { s: 1, a: 0 });
-    toast('ختمت القرآن 🎉 تقبل الله منك');
-    return;
-  }
-  await setKV('quranPos', { s, a });
-  toast(delta > 0 ? `✔ قرأت ${toArabicDigits(delta)} آية` : '📍 اتحدد مكانك');
-}
-
-function Reader({ q, surah, startAyah, onBack }: { q: Surah[]; surah: number; startAyah?: number; onBack: () => void }) {
-  const sura = q[surah - 1];
-  const [sel, setSel] = useState<number | null>(null);
-  const [playing, setPlaying] = useState<number | null>(null);
-  const [size, setSize] = useState(getSettingsSync().quran.fontSize);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const pos = useLiveQuery(() => getKV<QuranPos>('quranPos', { s: 1, a: 0 }), []);
-
+function useParams() {
+  const [v, setV] = useState(params);
   useEffect(() => {
-    const target = startAyah ?? (pos?.s === surah ? pos.a + 1 : 0);
-    if (target > 1) setTimeout(() => document.getElementById(`ayah-${target}`)?.scrollIntoView({ block: 'center' }), 80);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [surah, startAyah]);
-  useEffect(() => () => audio.current?.pause(), []);
-
-  const play = (a: number) => {
-    if (!navigator.onLine) return toast('الاستماع محتاج إنترنت — القراءة شغالة أوفلاين');
-    audio.current?.pause();
-    const el = new Audio(audioUrl(globalIndex(q, surah, a)));
-    audio.current = el;
-    setPlaying(a);
-    el.onended = () => (a < sura.total_verses ? play(a + 1) : setPlaying(null));
-    el.onerror = () => {
-      setPlaying(null);
-      toast('مقدرتش أشغّل الصوت');
-    };
-    el.play().catch(() => setPlaying(null));
-    document.getElementById(`ayah-${a}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  };
-  const changeSize = (d: number) => {
-    const n = Math.min(40, Math.max(18, size + d));
-    setSize(n);
-    const s = getSettingsSync();
-    saveSettings({ ...s, quran: { ...s.quran, fontSize: n } });
-  };
-
-  return (
-    <>
-      <div className="row" style={{ marginBottom: 10 }}>
-        <button className="btn sm" onClick={onBack}>
-          → الفهرس
-        </button>
-        <div className="grow" />
-        <button className="btn sm" onClick={() => changeSize(-2)}>
-          أ-
-        </button>
-        <button className="btn sm" onClick={() => changeSize(2)}>
-          أ+
-        </button>
-        {playing ? (
-          <button
-            className="btn sm teal"
-            onClick={() => {
-              audio.current?.pause();
-              setPlaying(null);
-            }}
-          >
-            ■ إيقاف
-          </button>
-        ) : (
-          <button className="btn sm teal" onClick={() => play(1)}>
-            ▶ استمع
-          </button>
-        )}
-      </div>
-      <div className="mushaf" style={{ fontSize: size }}>
-        <div className="surah-head">سورة {sura.name}</div>
-        {surah !== 1 && surah !== 9 && <div className="basmala">{q[0].verses[0].text}</div>}
-        {sura.verses.map((v) => (
-          <span
-            key={v.id}
-            id={`ayah-${v.id}`}
-            className={`ayah ${pos?.s === surah && pos.a === v.id ? 'mark' : ''} ${playing === v.id || sel === v.id ? 'playing' : ''}`}
-            onClick={() => setSel(sel === v.id ? null : v.id)}
-          >
-            {v.text}
-            <span className="ayah-no">{toArabicDigits(v.id)}</span>{' '}
-          </span>
-        ))}
-      </div>
-      {sel && (
-        <div className="sheet" style={{ animation: 'up .25s var(--ease)' }}>
-          <div className="row">
-            <div className="grow muted">
-              {sura.name} · آية {toArabicDigits(sel)} · الجزء {toArabicDigits(juzOf(surah, sel))}
-            </div>
-            <button className="btn sm ghost" onClick={() => setSel(null)}>
-              ✕
-            </button>
-          </div>
-          <div className="row" style={{ marginTop: 10 }}>
-            <button
-              className="btn primary grow"
-              onClick={async () => {
-                await markReached(q, surah, sel);
-                setSel(null);
-              }}
-            >
-              📍 وصلت هنا
-            </button>
-            <button
-              className="btn teal"
-              onClick={() => {
-                play(sel);
-                setSel(null);
-              }}
-            >
-              ▶ استمع من هنا
-            </button>
-          </div>
-        </div>
-      )}
-      <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
-        {surah > 1 ? (
-          <button className="btn sm" onClick={() => (location.hash = `#/quran?s=${surah - 1}`)}>
-            → {q[surah - 2].name}
-          </button>
-        ) : (
-          <span />
-        )}
-        {surah < 114 && (
-          <button className="btn sm" onClick={() => (location.hash = `#/quran?s=${surah + 1}`)}>
-            {q[surah].name} ←
-          </button>
-        )}
-      </div>
-    </>
-  );
-}
-
-function useQuranParams(): [number | null, number | undefined] {
-  const read = (): [number | null, number | undefined] => {
-    const p = new URLSearchParams(location.hash.split('?')[1] ?? '');
-    const s = Number(p.get('s'));
-    const a = Number(p.get('a'));
-    return [s >= 1 && s <= 114 ? s : null, a || undefined];
-  };
-  const [v, setV] = useState(read);
-  useEffect(() => {
-    const fn = () => {
-      setV(read());
-      window.scrollTo({ top: 0 });
-    };
+    const fn = () => setV(params());
     window.addEventListener('hashchange', fn);
     return () => window.removeEventListener('hashchange', fn);
   }, []);
   return v;
 }
+export const openReader = (page: number, mode: 'read' | 'hifz' = 'read') => (location.hash = `#/quran?read=${page}&mode=${mode}`);
 
-export function Quran() {
-  const [q, setQ] = useState<Surah[] | null>(null);
-  const [search, setSearch] = useState('');
-  const [surah, startAyah] = useQuranParams();
-  const { pos, todayRead, target, khatmas } = useWird();
-  const [days, setDays] = useState(getSettingsSync().quran.khatmaDays);
+// ---------------- Wird ----------------
 
-  useEffect(() => {
-    loadQuran().then(setQ);
-  }, []);
-  if (!q) return <Empty icon="📖" text="جاري التحميل…" />;
-
-  if (surah) return <Reader q={q} surah={surah} startAyah={startAyah} onBack={() => (location.hash = '#/quran')} />;
-
-  const doneIdx = pos && pos.a > 0 ? globalIndex(q, pos.s, pos.a) : 0;
-  const [ns, na] = fromGlobal(q, Math.min(doneIdx + 1, TOTAL_AYAHS));
-  const shown = q.filter((s) => !search || s.name.includes(search) || s.transliteration.toLowerCase().includes(search.toLowerCase()) || String(s.id) === search);
-
+function WirdTab({ m }: { m: Mushaf }) {
+  const { w, todayPages, target } = useWirdProgress();
+  const [q, setQ] = useState('');
+  const [per, setPer] = useState(getSettingsSync().quran.wirdPages);
+  const page = w?.page ?? 1;
+  const khatmaPct = Math.round(((w?.khatma.length ?? 0) / 604) * 100);
+  const list = m.quran.filter((s) => !q || s.name.includes(q) || String(s.id) === q || s.transliteration.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
       <div className="card gold">
         <div className="row">
           <div className="grow">
-            <h3>ورد النهارده</h3>
-            <div style={{ fontSize: 22, fontWeight: 800 }}>
-              {toArabicDigits(todayRead)} <span className="muted">/ {toArabicDigits(target)} آية</span>
+            <div className="eyebrow">Daily wird</div>
+            <div style={{ fontSize: 26, fontWeight: 500, marginTop: 4 }}>
+              {toArabicDigits(todayPages.length)} <span className="muted">/ {toArabicDigits(target)} صفحة</span>
             </div>
           </div>
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--teal)' }}>{toArabicDigits(khatmas)}</div>
+            <div style={{ fontSize: 24, color: 'var(--teal)' }}>{toArabicDigits(w?.khatmas ?? 0)}</div>
             <div className="muted">ختمة</div>
           </div>
         </div>
         <div className="progress" style={{ margin: '10px 0' }}>
-          <i style={{ width: `${Math.min(100, (todayRead / target) * 100)}%` }} />
+          <i style={{ width: `${Math.min(100, (todayPages.length / target) * 100)}%` }} />
         </div>
         <div className="muted">
-          الختمة الحالية: {Math.round((doneIdx / TOTAL_AYAHS) * 100)}% · الجزء {toArabicDigits(juzOf(ns, na))}
+          الختمة الحالية {toArabicDigits(khatmaPct)}% · الجزء {toArabicDigits(m.juzOfPage(page))}
         </div>
-        <button className="btn primary block" style={{ marginTop: 12 }} onClick={() => (location.hash = `#/quran?s=${ns}&a=${na}`)}>
-          ▶ كمّل من {q[ns - 1].name} آية {toArabicDigits(na)}
+        <button className="btn primary block" style={{ marginTop: 12 }} onClick={() => openReader(page)}>
+          <Icon name="quran" size={18} /> كمّل من صفحة {toArabicDigits(page)}
         </button>
         <div className="row" style={{ marginTop: 10 }}>
-          <span className="muted grow">أختم كل</span>
+          <span className="muted grow">وردي اليومي</span>
           <select
-            style={{ width: 120 }}
-            value={days}
+            style={{ width: 150 }}
+            value={per}
             onChange={(e) => {
               const n = Number(e.target.value);
-              setDays(n);
+              setPer(n);
               const s = getSettingsSync();
-              saveSettings({ ...s, quran: { ...s.quran, khatmaDays: n } });
+              saveSettings({ ...s, quran: { ...s.quran, wirdPages: n } });
             }}
           >
-            {[7, 10, 15, 20, 30, 45, 60, 90].map((d) => (
-              <option key={d} value={d}>
-                {d} يوم
+            {[2, 4, 5, 10, 20, 40].map((n) => (
+              <option key={n} value={n}>
+                {n} صفحة{n === 20 ? ' (جزء)' : n === 10 ? ' (حزب)' : ''}
               </option>
             ))}
           </select>
         </div>
       </div>
 
-      <div className="section-title"><span>Juz · الأجزاء</span></div>
+      <div className="section-title">
+        <span>Juz · الأجزاء</span>
+      </div>
       <div className="chips">
         {JUZ_STARTS.map(([s, a], i) => (
-          <button key={i} className="chip" onClick={() => (location.hash = `#/quran?s=${s}&a=${a}`)}>
+          <button key={i} className="chip" onClick={() => openReader(m.pageOfAyah[m.globalOf(s, a)])}>
             جزء {toArabicDigits(i + 1)}
           </button>
         ))}
       </div>
 
-      <div className="section-title"><span>Surahs · السور</span></div>
-      <input placeholder="🔍 اسم السورة أو رقمها" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="section-title">
+        <span>Surahs · السور</span>
+      </div>
+      <input placeholder="🔍 اسم السورة أو رقمها" value={q} onChange={(e) => setQ(e.target.value)} />
       <div style={{ marginTop: 10 }}>
-        {shown.map((s) => (
-          <div key={s.id} className="list-item" onClick={() => (location.hash = `#/quran?s=${s.id}`)}>
-            <div className="ayah-no" style={{ fontSize: 14, width: 34, height: 34 }}>
-              {toArabicDigits(s.id)}
-            </div>
-            <div className="grow">
-              <div className="title" style={{ fontFamily: 'var(--font-quran)', fontSize: 19 }}>
-                {s.name}
+        {list.map((s) => {
+          const p = m.pageOfAyah[m.globalOf(s.id, 1)];
+          return (
+            <div key={s.id} className="list-item" onClick={() => openReader(p)}>
+              <div className="ayah-no" style={{ fontSize: 13, width: 34, height: 34 }}>
+                {toArabicDigits(s.id)}
               </div>
-              <div className="muted">
-                {s.type === 'meccan' ? 'مكية' : 'مدنية'} · {toArabicDigits(s.total_verses)} آية
+              <div className="grow">
+                <div className="title" style={{ fontFamily: "'Amiri', serif", fontSize: 19 }}>
+                  {s.name}
+                </div>
+                <div className="muted">
+                  {s.type === 'meccan' ? 'مكية' : 'مدنية'} · {toArabicDigits(s.total_verses)} آية
+                </div>
               </div>
+              <span className="muted">ص {toArabicDigits(p)}</span>
             </div>
-            {pos?.s === s.id && pos.a > 0 && <span className="tag teal">📍</span>}
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// ---------------- Hifz ----------------
+
+function HifzTab({ m }: { m: Mushaf }) {
+  const hifz = useHifz();
+  const [surah, setSurah] = useState(78);
+  const entries = Object.values(hifz).sort((a, b) => a.page - b.page);
+  const memorized = entries.filter((e) => e.status === 'memorized');
+  const learning = entries.filter((e) => e.status === 'learning');
+  const due = memorized.filter(isDue);
+  const label = (p: number) => {
+    const [s] = m.keyOf(m.ayahRange[p - 1][0]);
+    return `صفحة ${toArabicDigits(p)} · ${m.quran[s - 1].name}`;
+  };
+  return (
+    <>
+      <div className="grid3">
+        <div className="stat">
+          <div className="v" style={{ color: 'var(--teal)' }}>{toArabicDigits(memorized.length)}</div>
+          <div className="l">صفحة محفوظة</div>
+        </div>
+        <div className="stat">
+          <div className="v">{toArabicDigits(learning.length)}</div>
+          <div className="l">بتحفظها</div>
+        </div>
+        <div className="stat">
+          <div className="v" style={{ color: 'var(--gold)' }}>{toArabicDigits(due.length)}</div>
+          <div className="l">محتاجة مراجعة</div>
+        </div>
+      </div>
+      <div className="progress" style={{ margin: '12px 0' }}>
+        <i style={{ width: `${(memorized.length / 604) * 100}%` }} />
+      </div>
+
+      <div className="card gold">
+        <h3>ابدأ حفظ جديد</h3>
+        <div className="muted">بتفتح الصفحة بصوت الحصري المعلّم: الآية بتتكرر ٣ مرات والصفحة ٣ مرات، وتقدر تخفي الآيات وتختبر نفسك.</div>
+        <div className="row" style={{ marginTop: 10 }}>
+          <select value={surah} onChange={(e) => setSurah(Number(e.target.value))}>
+            {m.quran.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.id}. {s.name}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn primary"
+            onClick={async () => {
+              const p = m.pageOfAyah[m.globalOf(surah, 1)];
+              if (!hifz[p]) await setHifz(p, 'learning');
+              openReader(p, 'hifz');
+            }}
+          >
+            ابدأ
+          </button>
+        </div>
+      </div>
+
+      {due.length > 0 && (
+        <>
+          <div className="section-title">
+            <span>Review · مراجعة النهارده</span>
+          </div>
+          {due.map((e) => (
+            <div key={e.page} className="list-item" onClick={() => openReader(e.page, 'hifz')}>
+              <div className="grow">
+                <div className="title">{label(e.page)}</div>
+                <div className="muted">راجعتها {toArabicDigits(e.reviews)} مرة</div>
+              </div>
+              <span className="tag p2">راجع</span>
+            </div>
+          ))}
+        </>
+      )}
+
+      <div className="section-title">
+        <span>Plan · خطة الحفظ</span>
+      </div>
+      {entries.length === 0 && <Empty icon="🧠" text="اختار سورة وابدأ" />}
+      {entries.map((e) => (
+        <div key={e.page} className="list-item">
+          <div className="grow" onClick={() => openReader(e.page, 'hifz')}>
+            <div className="title">{label(e.page)}</div>
+            <div className="muted">{e.status === 'memorized' ? '✔ محفوظة' : 'بتحفظها'}</div>
+          </div>
+          {e.status === 'learning' && (
+            <button className="btn sm" onClick={() => openReader(e.page + 1 <= 604 ? e.page : e.page, 'hifz')}>
+              كمّل
+            </button>
+          )}
+          <button className="btn sm ghost danger" onClick={() => setHifz(e.page, null)}>
+            <Icon name="trash" size={14} />
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+// ---------------- Listen ----------------
+
+function ListenTab({ m }: { m: Mushaf }) {
+  const [reciterId, setReciter] = useState(getSettingsSync().quran.reciterId);
+  const [scope, setScope] = useState<'surah' | 'juz' | 'pages'>('surah');
+  const [surah, setSurah] = useState(1);
+  const [juz, setJuz] = useState(30);
+  const [fromPage, setFromPage] = useState(1);
+  const [toPage, setToPage] = useState(1);
+  const [ayahRep, setAyahRep] = useState(1);
+  const [rangeRep, setRangeRep] = useState(1);
+  const [gap, setGap] = useState(0);
+  const [rate, setRate] = useState(1);
+  const r = reciterById(reciterId);
+
+  const range = useMemo((): [number, number, string] => {
+    if (scope === 'surah') return [m.globalOf(surah, 1), m.globalOf(surah, m.quran[surah - 1].total_verses), `سورة ${m.quran[surah - 1].name}`];
+    if (scope === 'juz') {
+      const [s, a] = JUZ_STARTS[juz - 1];
+      const end = juz < 30 ? m.globalOf(...JUZ_STARTS[juz]) - 1 : 6236;
+      return [m.globalOf(s, a), end, `الجزء ${juz}`];
+    }
+    const a = Math.min(fromPage, toPage);
+    const b = Math.max(fromPage, toPage);
+    return [m.ayahRange[a - 1][0], m.ayahRange[b - 1][1], a === b ? `صفحة ${a}` : `الصفحات ${a}–${b}`];
+  }, [scope, surah, juz, fromPage, toPage, m]);
+
+  const saveReciter = (id: string) => {
+    setReciter(id);
+    const s = getSettingsSync();
+    saveSettings({ ...s, quran: { ...s.quran, reciterId: id } });
+  };
+
+  return (
+    <>
+      <div className="section-title">
+        <span>Reciter · القارئ</span>
+      </div>
+      {RECITERS.map((x) => (
+        <button key={x.id} className={`list-item reciter ${x.id === reciterId ? 'on' : ''}`} style={{ width: '100%', textAlign: 'right' }} onClick={() => saveReciter(x.id)}>
+          <div className="grow">
+            <div className="title">{x.name}</div>
+            {x.note && <div className="muted">{x.note}</div>}
+          </div>
+          {x.id === reciterId && <Icon name="check" size={18} style={{ color: 'var(--gold)' }} />}
+        </button>
+      ))}
+
+      <div className="section-title">
+        <span>What · تسمع إيه</span>
+      </div>
+      <Chips
+        options={[
+          { id: 'surah', label: 'سورة' },
+          { id: 'juz', label: 'جزء' },
+          { id: 'pages', label: 'صفحات' },
+        ]}
+        value={scope}
+        onChange={setScope}
+      />
+      <div style={{ marginTop: 10 }}>
+        {scope === 'surah' && (
+          <select value={surah} onChange={(e) => setSurah(Number(e.target.value))}>
+            {m.quran.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.id}. {s.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {scope === 'juz' && (
+          <select value={juz} onChange={(e) => setJuz(Number(e.target.value))}>
+            {JUZ_STARTS.map((_, i) => (
+              <option key={i} value={i + 1}>
+                الجزء {i + 1}
+              </option>
+            ))}
+          </select>
+        )}
+        {scope === 'pages' && (
+          <div className="grid2">
+            <input type="number" min={1} max={604} value={fromPage} onChange={(e) => setFromPage(Math.max(1, Math.min(604, Number(e.target.value))))} placeholder="من صفحة" />
+            <input type="number" min={1} max={604} value={toPage} onChange={(e) => setToPage(Math.max(1, Math.min(604, Number(e.target.value))))} placeholder="لصفحة" />
+          </div>
+        )}
+      </div>
+
+      <div className="section-title">
+        <span>Repeat · التكرار</span>
+      </div>
+      <label className="muted">كل آية تتكرر</label>
+      <Chips options={[1, 2, 3, 5, 7, 10, 0].map((n) => ({ id: String(n), label: n ? `${toArabicDigits(n)}×` : '∞' }))} value={String(ayahRep)} onChange={(v) => setAyahRep(Number(v))} />
+      <label className="muted" style={{ display: 'block', marginTop: 10 }}>
+        المقطع كله يتكرر
+      </label>
+      <Chips options={[1, 2, 3, 5, 10, 0].map((n) => ({ id: String(n), label: n ? `${toArabicDigits(n)}×` : '∞' }))} value={String(rangeRep)} onChange={(v) => setRangeRep(Number(v))} />
+      <div className="grid2" style={{ marginTop: 10 }}>
+        <div>
+          <label className="muted">سكتة بين التكرار</label>
+          <select value={gap} onChange={(e) => setGap(Number(e.target.value))}>
+            {[0, 1, 2, 3, 5, 8].map((n) => (
+              <option key={n} value={n}>
+                {n ? `${n} ثانية` : 'بدون'}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="muted">السرعة</label>
+          <select value={rate} onChange={(e) => setRate(Number(e.target.value))}>
+            {[0.75, 0.85, 1, 1.15, 1.25].map((n) => (
+              <option key={n} value={n}>
+                {n}×
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <button
+        className="btn primary block"
+        style={{ marginTop: 16 }}
+        onClick={() => playPlan({ kind: 'ayahs', reciterId, from: range[0], to: range[1], ayahRepeat: ayahRep, rangeRepeat: rangeRep, gapSec: gap, rate, title: range[2] })}
+      >
+        <Icon name="play" size={16} /> شغّل {range[2]}
+      </button>
+      {scope === 'surah' && (
+        <button
+          className="btn block"
+          style={{ marginTop: 8 }}
+          onClick={async () => {
+            const url = await surahUrl(r, surah);
+            if (!url) return toast('التلاوة الكاملة للقارئ ده مش متاحة');
+            playPlan({ kind: 'stream', url, title: `سورة ${m.quran[surah - 1].name}`, subtitle: r.name });
+          }}
+        >
+          ♾ تلاوة متواصلة للسورة (تفضل شغالة حتى لو قفلت التطبيق)
+        </button>
+      )}
+    </>
+  );
+}
+
+// ---------------- Radio ----------------
+
+function RadioTab() {
+  const [radios, setRadios] = useState<Radio[]>([CAIRO_RADIO]);
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    loadRadios().then(setRadios);
+  }, []);
+  const list = radios.filter((r) => !q || r.name.includes(q));
+  return (
+    <>
+      <div className="card gold" onClick={() => playPlan({ kind: 'stream', url: CAIRO_RADIO.url, title: CAIRO_RADIO.name, subtitle: 'بث مباشر' })}>
+        <div className="row">
+          <div style={{ color: 'var(--gold)' }}>
+            <Icon name="social" size={30} />
+          </div>
+          <div className="grow">
+            <div className="eyebrow">Live · بث مباشر</div>
+            <h3 style={{ margin: '4px 0 0' }}>{CAIRO_RADIO.name}</h3>
+            <div className="muted">بتفضل شغالة في الخلفية والشاشة مقفولة</div>
+          </div>
+          <Icon name="play" size={22} />
+        </div>
+      </div>
+      <input placeholder="🔍 دوّر على إذاعة أو قارئ" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div style={{ marginTop: 10 }}>
+        {list.slice(1).map((r) => (
+          <div key={r.url} className="list-item" onClick={() => playPlan({ kind: 'stream', url: r.url, title: r.name, subtitle: 'إذاعة' })}>
+            <div className="grow title">{r.name}</div>
+            <Icon name="play" size={16} />
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+// ---------------- hub ----------------
+
+export function Quran() {
+  const [m, setM] = useState<Mushaf | null>(null);
+  const { read, mode, tab: tabParam } = useParams();
+  const [tab, setTab] = useState<Tab>(tabParam ?? 'wird');
+  useEffect(() => {
+    loadMushaf().then((x) => {
+      attachMushaf(x);
+      setM(x);
+    });
+  }, []);
+  if (!m) return <Empty icon="📖" text="جاري تحميل المصحف…" />;
+  if (read) return <Reader key={`${mode}-${read}`} m={m} start={read} mode={mode} onClose={() => history.back()} />;
+  return (
+    <>
+      <div className="seg seg4">
+        {(
+          [
+            ['wird', 'الورد'],
+            ['hifz', 'الحفظ'],
+            ['listen', 'الاستماع'],
+            ['radio', 'الإذاعة'],
+          ] as [Tab, string][]
+        ).map(([id, label]) => (
+          <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'wird' && <WirdTab m={m} />}
+      {tab === 'hifz' && <HifzTab m={m} />}
+      {tab === 'listen' && <ListenTab m={m} />}
+      {tab === 'radio' && <RadioTab />}
     </>
   );
 }

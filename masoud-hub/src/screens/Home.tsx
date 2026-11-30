@@ -6,7 +6,7 @@ import { go, type Route } from '../router';
 import { getSettingsSync } from '../lib/settings';
 import { AZKAR } from '../lib/azkar';
 import { toArabicDigits } from '../lib/quran';
-import { useWird } from './Quran';
+import { useWirdProgress } from '../lib/wird';
 import { TaskEditor, TaskRow } from './Tasks';
 import type { Task } from '../db';
 import { Icon, Rule, type IconName } from '../components/brand';
@@ -51,7 +51,8 @@ export function Home() {
   );
   const wroteToday = useLiveQuery(() => db.journal.where('date').equals(d).filter((j) => !j.deleted).count(), [d]) ?? 0;
   const wordsDue = useLiveQuery(() => db.words.where('nextReview').belowOrEqual(Date.now()).count(), []) ?? 0;
-  const { todayRead, target } = useWird();
+  const { todayPages, target } = useWirdProgress();
+  const todayRead = todayPages.length;
   const [azkar, setAzkar] = useState<Record<string, number[]>>({});
   useEffect(() => {
     getKV<Record<string, number[]>>(`azkar:${d}`, {}).then(setAzkar);
@@ -76,7 +77,7 @@ export function Home() {
           <div className="muted row" style={{ gap: 6 }}><Icon name="quran" size={16} style={{ color: 'var(--gold)' }} /> الورد</div>
           <div style={{ fontSize: 20, fontWeight: 800 }}>
             {toArabicDigits(todayRead)}
-            <span className="muted"> / {toArabicDigits(target)}</span>
+            <span className="muted"> / {toArabicDigits(target)} صفحة</span>
           </div>
           <div className="progress" style={{ marginTop: 8 }}>
             <i style={{ width: `${Math.min(100, (todayRead / target) * 100)}%` }} />

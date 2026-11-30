@@ -4,6 +4,7 @@ import { go, TITLES, useRoute, type Route } from './router';
 import { notionConfigured, subscribeSync, syncNow, type SyncState } from './lib/sync';
 import { ToastHost } from './components/ui';
 import { Icon, Intro, Logo, type IconName } from './components/brand';
+import { PlayerBar } from './components/PlayerBar';
 import { Home } from './screens/Home';
 import { Tasks } from './screens/Tasks';
 import { Journal } from './screens/Journal';
@@ -123,6 +124,7 @@ export function App() {
           </button>
         ))}
       </nav>
+      <PlayerBar />
       <ToastHost />
       {intro && (
         <Intro
