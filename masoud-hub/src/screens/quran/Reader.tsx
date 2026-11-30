@@ -203,18 +203,27 @@ function AyahSheet({ m, g, q, onClose, onHifz }: { m: Mushaf; g: number; q: Q; o
 
 // ---------------- page views ----------------
 
-function useWidth(ref: React.RefObject<HTMLElement | null>) {
-  const [w, setW] = useState(360);
+/** Inner size (without padding) of the reading area, so a whole page can be fitted between the bars. */
+function useBox(ref: React.RefObject<HTMLElement | null>) {
+  const [box, setBox] = useState({ w: 360, h: 640 });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const h = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      setBox({ w: el.clientWidth, h });
+    };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setW(el.clientWidth);
+    measure();
     return () => ro.disconnect();
   }, [ref]);
-  return w;
+  return box;
 }
+
+/** height / width of a mushaf page as drawn by MushafPage (15 lines + margins) */
+const PAGE_RATIO = 0.104 * 15 + 0.045 * 2.2;
 
 function FlipView(props: {
   m: Mushaf;
@@ -417,9 +426,19 @@ export function Reader({ m, start, mode, onClose }: { m: Mushaf; start: number; 
   const hifz = useHifz();
   const player = usePlayer();
   const host = useRef<HTMLDivElement>(null);
-  const hostW = useWidth(host);
+  const box = useBox(host);
+  const hostW = box.w;
   const colors = themeColors(q.theme, q.custom);
-  const width = Math.round(Math.min(hostW, 720) * (q.view === 'text' ? 1 : q.zoom));
+  // In page-turn mode the whole page must fit between the top and bottom bars (nothing may cover the last line).
+  const fitW = q.view === 'flip' ? Math.min(hostW, 720, box.h / PAGE_RATIO) : Math.min(hostW, 720);
+  const width = Math.round(Math.max(240, fitW) * (q.view === 'text' ? 1 : q.zoom));
+
+  // Bars get out of the way while reading; tap the middle of the page to bring them back.
+  useEffect(() => {
+    if (!chrome || settings || sel != null) return;
+    const t = setTimeout(() => setChrome(false), 3500);
+    return () => clearTimeout(t);
+  }, [chrome, settings, sel, page]);
   const following = player.plan?.kind === 'ayahs' && player.current != null;
 
   const go = useCallback((p: number) => setPage(Math.max(1, Math.min(PAGES, p))), []);
@@ -479,7 +498,15 @@ export function Reader({ m, start, mode, onClose }: { m: Mushaf; start: number; 
         </button>
       </div>
 
-      <div ref={host} className="reader-body" style={{ overflowX: q.zoom > 1 && q.view !== 'text' ? 'auto' : 'hidden' }}>
+      <div
+        ref={host}
+        className="reader-body"
+        style={{ overflowX: q.zoom > 1 && q.view !== 'text' ? 'auto' : 'hidden', paddingBottom: player.plan ? 150 : 84 }}
+        onClick={(e) => {
+          // tapping empty space around the page (scroll/text views) toggles the bars too
+          if (q.view !== 'flip' && e.target === e.currentTarget) setChrome(!chrome);
+        }}
+      >
         {q.view === 'flip' && (
           <FlipView m={m} page={page} go={go} width={width} q={q} colors={colors} active={active} hidden={hidden} onAyah={onAyah} onTapCenter={() => setChrome(!chrome)} />
         )}
