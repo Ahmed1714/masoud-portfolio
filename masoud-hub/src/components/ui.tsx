@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { startDictation, SPEECH_LANGS, type Dictation, type SpeechLang } from '../lib/speech';
 
 // ---------- toast ----------
@@ -19,7 +20,8 @@ export function ToastHost() {
 
 // ---------- bottom sheet ----------
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return (
+  // Portal to <body> so sheets sit above the bottom bar, the player and the Quran reader.
+  return createPortal(
     <>
       <div className="sheet-backdrop" onClick={onClose} />
       <div className="sheet" role="dialog">
@@ -27,7 +29,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         <h2>{title}</h2>
         {children}
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 

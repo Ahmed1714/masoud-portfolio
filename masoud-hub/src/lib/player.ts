@@ -22,6 +22,8 @@ export interface AyahPlan {
   gapSec: number;
   rate: number;
   title: string;
+  /** explicit sequence of ayahs (e.g. the Ruqyah passages); overrides from..to */
+  list?: number[];
 }
 export interface StreamPlan {
   kind: 'stream';
@@ -167,6 +169,15 @@ backend.onEnd(() => advance());
 
 let gapTimer: ReturnType<typeof setTimeout> | undefined;
 let pendingBasmalah = false;
+let idx = 0; // position in plan.list
+
+const seq = (plan: AyahPlan) => plan.list ?? null;
+const firstOf = (plan: AyahPlan) => seq(plan)?.[0] ?? plan.from;
+function nextOf(plan: AyahPlan, g: number): number | null {
+  const l = seq(plan);
+  if (l) return idx < l.length - 1 ? l[++idx] : null;
+  return g < plan.to ? g + 1 : null;
+}
 
 function reciter(): Reciter {
   return reciterById(state.plan?.kind === 'ayahs' ? state.plan.reciterId : '');
@@ -217,13 +228,15 @@ function advance() {
       set({ ayahRep: state.ayahRep + 1 });
       return playAyah(g);
     }
-    if (g < plan.to) {
+    const n = nextOf(plan, g);
+    if (n != null) {
       set({ ayahRep: 1 });
-      return playAyah(g + 1);
+      return playAyah(n);
     }
     if (plan.rangeRepeat === 0 || state.rangeRep < plan.rangeRepeat) {
+      idx = 0;
       set({ ayahRep: 1, rangeRep: state.rangeRep + 1 });
-      return playAyah(plan.from);
+      return playAyah(firstOf(plan));
     }
     set({ playing: false, current: null });
   };
@@ -238,8 +251,9 @@ export async function playPlan(plan: Plan) {
   clearTimeout(gapTimer);
   pendingBasmalah = false;
   await backend.stop();
+  idx = 0;
   set({ plan, ayahRep: 1, rangeRep: 1, playing: false, loading: true, error: undefined, current: null });
-  if (plan.kind === 'ayahs') return playAyah(plan.from);
+  if (plan.kind === 'ayahs') return playAyah(firstOf(plan));
   try {
     await backend.play([plan.url], { title: plan.title, artist: plan.subtitle }, 1);
     set({ loading: false, playing: true });
@@ -270,7 +284,12 @@ export async function stopPlayer() {
 export function skip(delta: number) {
   const plan = state.plan;
   if (plan?.kind !== 'ayahs' || state.current == null) return;
-  const g = Math.min(plan.to, Math.max(plan.from, state.current + delta));
+  const l = seq(plan);
+  let g: number;
+  if (l) {
+    idx = Math.min(l.length - 1, Math.max(0, idx + delta));
+    g = l[idx];
+  } else g = Math.min(plan.to, Math.max(plan.from, state.current + delta));
   clearTimeout(gapTimer);
   pendingBasmalah = false;
   set({ ayahRep: 1 });
