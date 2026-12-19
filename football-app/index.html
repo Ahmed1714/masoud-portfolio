@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ملعبي — مباريات اليوم</title>
+<meta name="description" content="تطبيق كرة قدم بالعربي: جدول مباريات اليوم والأسبوع، نتائج مباشرة، ترتيب الدوريات، الهدافين، الأخبار، تشكيلات وإحصائيات المباريات، وبروفايلات لاعبي كل نادي.">
+<meta name="theme-color" content="#0b5a34">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#/today"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="6" width="36" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/><line x1="20" y1="6" x2="20" y2="34" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="5.5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>ملعبي</a>
+    <span id="clock" class="clock"></span>
+  </div>
+  <nav class="wrap tabs scroll" id="nav">
+    <a href="#/today" data-r="today">اليوم</a>
+    <a href="#/week" data-r="week">جدول الأسبوع</a>
+    <a href="#/fav" data-r="fav">فِرَقي ولاعبيني</a>
+    <a href="#/leagues" data-r="leagues">الدوريات والبطولات</a>
+    <a href="#/news" data-r="news">الأخبار</a>
+    <a href="#/watch" data-r="watch">أين أشاهد</a>
+  </nav>
+</header>
+<main id="app" class="wrap"><p class="load">جاري التحميل…</p></main>
+<div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><button class="x" id="mx" aria-label="إغلاق">×</button><div id="mbody"></div></div></div>
+<footer class="wrap foot">البيانات مباشرة من واجهة ESPN العامة وتتحدّث كل دقيقة أثناء المباريات. التطبيق لا يعرض بثاً غير مرخّص — شوف صفحة «أين أشاهد».</footer>
+<script src="app.js"></script>
+</body>
+</html>

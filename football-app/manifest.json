@@ -1,0 +1,11 @@
+{
+  "name": "ملعبي — مباريات اليوم",
+  "short_name": "ملعبي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html#/today",
+  "display": "standalone",
+  "background_color": "#0b5a34",
+  "theme_color": "#0b5a34",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
