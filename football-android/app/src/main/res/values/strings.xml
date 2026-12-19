@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">ملعبي</string>
+    <string name="channel_name">مباريات فرقك</string>
+    <string name="channel_desc">تنبيه قبل بداية مباريات فرقك المفضلة وبنتيجتها النهائية</string>
+    <string name="offline">مفيش اتصال بالإنترنت</string>
+</resources>

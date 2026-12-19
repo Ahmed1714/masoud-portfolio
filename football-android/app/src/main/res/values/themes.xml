@@ -1,0 +1,10 @@
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/pitch</item>
+        <item name="android:colorPrimaryDark">@color/pitch</item>
+        <item name="android:colorAccent">@color/red</item>
+        <item name="android:statusBarColor">@color/pitch</item>
+        <item name="android:navigationBarColor">@color/pitch</item>
+        <item name="android:windowBackground">@color/pitch</item>
+    </style>
+</resources>

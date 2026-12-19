@@ -77,7 +77,11 @@ const dayName = off => off === 0 ? 'اليوم' : off === 1 ? 'غداً' : off =
 const img = (u, cls = '') => u ? `<img src="${esc(u)}" alt="" loading="lazy" class="${cls}" onerror="this.style.visibility='hidden'">` : `<span class="${cls}" style="display:inline-block;width:28px"></span>`;
 
 function load(k, d) { try { const v = localStorage.getItem('mal_' + k); return v ? JSON.parse(v) : d; } catch { return d; } }
-function save(k, v) { try { localStorage.setItem('mal_' + k, JSON.stringify(v)); } catch { } }
+function save(k, v) { try { localStorage.setItem('mal_' + k, JSON.stringify(v)); } catch { } if (k === 'fav2' || k === 'ids') syncNative(); }
+// داخل تطبيق الأندرويد: نبعت الفرق المفضلة للتطبيق علشان تنبيهات المباريات تشتغل في الخلفية
+function syncNative() {
+  try { window.Android?.setFavs(JSON.stringify({ teams: FAV.teams.map(t => ({ lg: t.lg, q: t.q, ar: t.ar, id: IDS[t.q]?.id || '' })) })); } catch { }
+}
 let FAV = load('fav2', DEF_FAV);
 const IDS = load('ids', {}); // اسم الفريق => {id, lg}
 
@@ -636,6 +640,9 @@ async function route(silent) {
 }
 addEventListener('hashchange', () => route());
 route();
+// السحب للتحديث في تطبيق الأندرويد
+window.nativeRefresh = () => { cache.clear(); route(); };
+Promise.all(FAV.teams.map(f => resolveFav(f).catch(() => null))).then(syncNative);
 
 // تحديث تلقائي كل دقيقة (للنتائج المباشرة)
 setInterval(() => { if (!document.hidden && $('#modal').hidden) route(true); }, 60000);
