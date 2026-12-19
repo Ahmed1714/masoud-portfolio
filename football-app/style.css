@@ -57,8 +57,10 @@ main{padding-bottom:40px;min-height:70vh}
 .t img,.logo{width:28px;height:28px;object-fit:contain;flex:none}
 .t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mid{text-align:center;line-height:1.2}
-.mid b{font:800 22px Cairo,sans-serif;direction:ltr;display:block}
-.mid small{font-size:12px;color:var(--mute)}
+.mid b{font:800 22px Cairo,sans-serif;display:block}
+.sc{display:flex!important;justify-content:center;gap:8px}
+.mid small{font-size:12px;color:var(--mute);display:block}
+.mid .tm{display:block}
 .mid .tm{font:600 17px Cairo,sans-serif}
 .in .mid small{color:var(--red);font-weight:700}
 .live{display:inline-flex;align-items:center;gap:5px;color:var(--red);font-weight:700;font-size:12px}
@@ -153,7 +155,8 @@ td.rk{border-inline-start:4px solid transparent;font-weight:700}
 .score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;text-align:center}
 .score img{width:72px;height:72px;object-fit:contain;margin:0 auto 6px;background:#fff;border-radius:50%;padding:6px}
 .score .sn{font:800 18px Cairo,sans-serif}
-.score .big{font:800 clamp(40px,9vw,64px) Cairo,sans-serif;direction:ltr;line-height:1}
+.score .big{font:800 clamp(40px,9vw,64px) Cairo,sans-serif;line-height:1}
+.score .big.sc{gap:14px}
 .ev{display:grid;grid-template-columns:minmax(0,1fr) 52px minmax(0,1fr);gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
 .ev .c{text-align:center;font-weight:700;color:var(--mute)}
 .ev .a{text-align:left}

@@ -53,11 +53,9 @@ const DEF_FAV = {
     { lg: 'esp.1', q: 'barcelona', ar: 'برشلونة', c: '#a50044' },
     { lg: 'tur.1', q: 'trabzonspor', ar: 'طرابزون سبور', c: '#6d1f3a' },
     { lg: 'ksa.1', q: 'al nassr', ar: 'النصر', c: '#d9a400' },
-    { lg: 'eng.1', q: 'liverpool', ar: 'ليفربول', c: '#c8102e' },
   ],
   players: [
-    { lg: 'eng.1', team: 'liverpool', q: 'salah', ar: 'محمد صلاح' },
-    { lg: 'egy.1', team: 'al ahly', q: 'trezeguet', ar: 'محمود حسن تريزيجيه' },
+    { lg: 'tur.1', team: 'trabzonspor', q: 'mohamed salah', ar: 'محمد صلاح' },
   ],
   comps: ['uefa.champions', 'egy.1', 'esp.1', 'ksa.1', 'tur.1'],
 };
@@ -80,14 +78,16 @@ const img = (u, cls = '') => u ? `<img src="${esc(u)}" alt="" loading="lazy" cla
 
 function load(k, d) { try { const v = localStorage.getItem('mal_' + k); return v ? JSON.parse(v) : d; } catch { return d; } }
 function save(k, v) { try { localStorage.setItem('mal_' + k, JSON.stringify(v)); } catch { } }
-let FAV = load('fav', DEF_FAV);
+let FAV = load('fav2', DEF_FAV);
 const IDS = load('ids', {}); // اسم الفريق => {id, lg}
 
 const cache = new Map();
 function get(url, ttl = 55000) {
   const c = cache.get(url);
   if (c && Date.now() - c.t < ttl) return c.p;
-  const p = fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  // نسخ ESPN المخزّنة مؤقتاً قد تأتي بدون ترويسة CORS، فنضيف مفتاحاً خاصاً بالتطبيق يتجدد مع مدة الكاش
+  const u = url.includes('espn.com') ? url + (url.includes('?') ? '&' : '?') + 'app=mal3abi&t=' + Math.floor(Date.now() / Math.max(ttl, 3e4)) : url;
+  const p = fetch(u).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   cache.set(url, { t: Date.now(), p });
   p.catch(() => cache.delete(url));
   return p;
@@ -122,7 +122,7 @@ function mid(m) {
     return `<span class="tm">${pp ? 'مؤجلة' : fTime(m.date)}</span><small>${pp ? '' : fShort(m.date)}</small>`;
   }
   const lbl = m.state === 'in' ? `<span class="live">${esc(liveLbl(m))}</span>` : `<small>${/pen/i.test(m.detail) ? 'انتهت (ركلات ترجيح)' : 'انتهت'}</small>`;
-  return `<b>${esc(m.home.score)} - ${esc(m.away.score)}</b>${lbl}`;
+  return `<b class="sc"><span>${esc(m.home.score)}</span>-<span>${esc(m.away.score)}</span></b>${lbl}`;
 }
 function liveLbl(m) {
   const d = m.detail || '';
@@ -134,12 +134,17 @@ const card = (m, showLg) => `<a class="m ${m.state}${isFavM(m) ? ' fav' : ''}" h
   <span class="t h">${img(m.home.logo)}<span class="${m.home.win ? 'w' : ''}">${esc(m.home.name)}</span></span>
   <span class="mid">${mid(m)}</span>
   <span class="t a"><span class="${m.away.win ? 'w' : ''}">${esc(m.away.name)}</span>${img(m.away.logo)}</span>
-  ${showLg ? `<span class="meta">${esc(LG[m.lg]?.n || '')}</span>` : ''}</a>`;
+  ${showLg ? `<span class="meta">${esc(LG[m.lg]?.n || m.lgName || '')}</span>` : ''}</a>`;
 
 /* ================= جلب البيانات ================= */
+// المصدر لا يقبل نطاق أيام، فنجلب الشهر/الشهور كاملة ثم نفلتر
 async function rangeEvents(lg, from, to) {
-  const d = await get(`${API}${lg}/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=400`);
-  return (d.events || []).map(x => ev(x, lg));
+  if (lg === EGY) return egyRange(from, to);
+  const months = new Set();
+  for (let d = new Date(from); d <= to; d = addDays(d, 1)) months.add(ymd(d).slice(0, 6));
+  const rs = await Promise.all([...months].map(mo => get(`${API}${lg}/scoreboard?dates=${mo}&limit=500`, 6e4)));
+  const end = addDays(to, 1);
+  return rs.flatMap(d => d.events || []).map(x => ev(x, lg)).filter(m => m.date >= from && m.date < end);
 }
 async function weekAll() {
   const from = addDays(today0(), -2), to = addDays(today0(), 8);
@@ -149,6 +154,7 @@ async function weekAll() {
   return ok.flatMap(r => r.value);
 }
 async function teamsOf(lg) {
+  if (lg === EGY) return (await egyStandings())[0].rows.map(r => r.team);
   const d = await get(`${API}${lg}/teams`, 864e5);
   return (d.sports?.[0]?.leagues?.[0]?.teams || []).map(x => x.team);
 }
@@ -162,6 +168,7 @@ async function resolveFav(f) {
   return IDS[f.q];
 }
 async function standings(lg) {
+  if (lg === EGY) return egyStandings();
   const d = await get(`${API2}${lg}/standings`, 3e5);
   const out = [];
   const walk = n => { if (n?.standings?.entries?.length) out.push({ name: n.name || '', rows: n.standings.entries }); (n?.children || []).forEach(walk); };
@@ -170,20 +177,101 @@ async function standings(lg) {
 }
 const stat = (e, ...names) => { for (const n of names) { const s = (e.stats || []).find(x => x.name === n || x.type === n || x.abbreviation === n); if (s) return s.displayValue ?? s.value; } return ''; };
 async function teamSchedule(lg, id) {
+  if (isS(id)) return egyTeamSchedule(id);
   const [a, b] = await Promise.allSettled([get(`${API}${lg}/teams/${id}/schedule`, 3e5), get(`${API}${lg}/teams/${id}/schedule?fixture=true`, 3e5)]);
   const evs = [a, b].filter(r => r.status === 'fulfilled').flatMap(r => r.value.events || []).map(x => ev(x, x.league?.slug && LG[x.league.slug] ? x.league.slug : lg));
   const seen = new Set();
   return evs.filter(m => !seen.has(m.id) && seen.add(m.id)).sort((x, y) => x.date - y.date);
 }
 async function roster(lg, id) {
+  if (isS(id)) return egyRoster(id);
   const d = await get(`${API}${lg}/teams/${id}/roster`, 36e5);
   let a = d.athletes || [];
   if (a[0]?.items) a = a.flatMap(g => g.items);
   return a;
 }
 async function news(lg, team) {
+  if (lg === EGY) return [];
   const d = await get(`${API}${lg}/news?limit=30${team ? '&team=' + team : ''}`, 3e5);
   return (d.articles || []).map(n => ({ lg, h: n.headline, p: n.description, t: n.published ? new Date(n.published) : null, img: n.images?.[0]?.url, url: n.links?.web?.href }));
+}
+
+/* ================= الدوري المصري (TheSportsDB) =================
+   ESPN لا يغطي الدوري المصري، فنستخدم TheSportsDB بالمفتاح التجريبي المجاني.
+   حدود المفتاح المجاني: لا نتائج لحظية، و10 لاعبين فقط لكل نادٍ. */
+const EGY = 'egy.1', TS = 'https://www.thesportsdb.com/api/v1/json/123/', TS_LG = 4829;
+const isS = id => String(id).startsWith('s');
+const sid = id => String(id).replace(/^s/, '');
+function tsEv(x) {
+  const st = String(x.strStatus || '').toUpperCase(), hs = x.intHomeScore, as = x.intAwayScore;
+  const done = /FT|AET|PEN|AWARDED/.test(st) || (hs != null && hs !== '' && !/NS|POST|CANC|TBD/.test(st));
+  const live = /1H|2H|HT|ET|LIVE|BT|^P$/.test(st) && !done;
+  const t = x.strTimestamp ? x.strTimestamp.replace(/(\+00:00)?$/, '').slice(0, 19) + 'Z' : `${x.dateEvent}T${(x.strTime || '00:00:00').slice(0, 8)}Z`;
+  const side = h => ({ en: x['str' + h + 'Team'], id: 's' + x['id' + h + 'Team'], raw: low(x['str' + h + 'Team']), name: AR[x['str' + h + 'Team']] || x['str' + h + 'Team'], logo: x['str' + h + 'TeamBadge'] ? x['str' + h + 'TeamBadge'] + '/tiny' : '', score: done || live ? (x['int' + h + 'Score'] ?? '') : '' });
+  const home = side('Home'), away = side('Away');
+  if (done) { home.win = +home.score > +away.score; away.win = +away.score > +home.score; }
+  const lg = String(x.idLeague) === String(TS_LG) ? EGY : 'ts';
+  return { id: 's' + x.idEvent, lg, lgName: x.strLeague, date: new Date(t), state: done ? 'post' : live ? 'in' : 'pre', detail: /POST|PPD/.test(st) ? 'postponed' : st, clock: '', home, away, venue: x.strVenue || '', tv: [], note: x.intRound ? 'الجولة ' + x.intRound : '', video: x.strVideo, raw: x };
+}
+async function egyInfo() {
+  const [n, p] = await Promise.all([get(TS + 'eventsnextleague.php?id=' + TS_LG, 6e5).catch(() => ({})), get(TS + 'eventspastleague.php?id=' + TS_LG, 6e5).catch(() => ({}))]);
+  const e = n.events?.[0] || p.events?.[0];
+  if (!e) throw new Error('بيانات الدوري المصري غير متاحة');
+  return { season: e.strSeason, cur: +(n.events?.[0]?.intRound || p.events?.[0]?.intRound || 1) };
+}
+async function egyRound(r, season) {
+  const d = await get(`${TS}eventsround.php?id=${TS_LG}&r=${r}&s=${season}`, 6e5);
+  return (d.events || []).map(tsEv);
+}
+async function egyRounds(rs) {
+  const { season } = await egyInfo();
+  const out = await Promise.all(rs.filter(r => r >= 1).map(r => egyRound(r, season).catch(() => [])));
+  return out.flat();
+}
+async function egyRange(from, to) {
+  const { cur } = await egyInfo();
+  const end = addDays(to, 1);
+  return (await egyRounds([cur - 2, cur - 1, cur, cur + 1, cur + 2])).filter(m => m.date >= from && m.date < end);
+}
+// نحسب الترتيب الكامل من نتائج كل الجولات (الجدول الجاهز في المفتاح المجاني يعرض 5 فرق فقط)
+async function egyStandings() {
+  const { cur } = await egyInfo();
+  const ms = await egyRounds(Array.from({ length: cur + 1 }, (_, i) => i + 1));
+  const T = {};
+  const row = s => T[s.id] ||= { team: { id: s.id, displayName: s.en, name: s.en, logo: s.logo }, p: 0, w: 0, d: 0, l: 0, f: 0, a: 0 };
+  ms.forEach(m => {
+    const h = row(m.home), a = row(m.away);
+    if (m.state !== 'post' || m.home.score === '' || m.away.score === '') return;
+    const x = +m.home.score, y = +m.away.score;
+    h.p++; a.p++; h.f += x; h.a += y; a.f += y; a.a += x;
+    if (x > y) { h.w++; a.l++; } else if (x < y) { a.w++; h.l++; } else { h.d++; a.d++; }
+  });
+  const rows = Object.values(T).map(r => ({ ...r, pts: r.w * 3 + r.d, gd: r.f - r.a }))
+    .sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.f - a.f || String(a.team.name).localeCompare(String(b.team.name)));
+  const S = (name, v) => ({ name, displayValue: String(v) });
+  return [{ name: '', calc: true, rows: rows.map((r, i) => ({ team: r.team, stats: [S('rank', i + 1), S('gamesPlayed', r.p), S('wins', r.w), S('ties', r.d), S('losses', r.l), S('pointsFor', r.f), S('pointsAgainst', r.a), S('pointDifferential', (r.gd > 0 ? '+' : '') + r.gd), S('points', r.pts)] })) }];
+}
+async function egyTeamSchedule(id) {
+  const { cur } = await egyInfo();
+  const [lgm, nx, ls] = await Promise.all([
+    egyRounds(Array.from({ length: cur + 4 }, (_, i) => i + 1)),
+    get(TS + 'eventsnext.php?id=' + sid(id), 6e5).catch(() => ({})),
+    get(TS + 'eventslast.php?id=' + sid(id), 6e5).catch(() => ({})),
+  ]);
+  const extra = [...(nx.events || []), ...(ls.results || ls.events || [])].map(tsEv);
+  const seen = new Set();
+  return [...lgm.filter(m => m.home.id === id || m.away.id === id), ...extra].filter(m => !seen.has(m.id) && seen.add(m.id)).sort((a, b) => a.date - b.date);
+}
+async function egyRoster(id) {
+  const d = await get(TS + 'lookup_all_players.php?id=' + sid(id), 864e5);
+  const pk = p => /keeper/i.test(p) ? 'G' : /back|defen/i.test(p) ? 'D' : /midfield/i.test(p) ? 'M' : 'F';
+  const age = b => { if (!b) return ''; const d = new Date(b), n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a; };
+  return (d.player || []).map(p => ({ id: 's' + p.idPlayer, displayName: p.strPlayer, jersey: p.strNumber || '', position: { abbreviation: pk(p.strPosition || ''), displayName: p.strPosition }, age: age(p.dateBorn), dateOfBirth: p.dateBorn, citizenship: p.strNationality, headshot: (p.strCutout || p.strThumb) ? { href: (p.strCutout || p.strThumb) + '/small' } : null, displayHeight: p.strHeight, displayWeight: p.strWeight, partial: true }));
+}
+async function egyTeam(id) {
+  const d = await get(TS + 'lookupteam.php?id=' + sid(id), 864e5);
+  const t = d.teams?.[0] || {};
+  return { team: { id, displayName: t.strTeam, name: t.strTeam, logos: [{ href: t.strBadge }], color: (t.strColour1 || '').replace('#', ''), venue: { fullName: t.strStadium }, location: t.strLocation, founded: t.intFormedYear } };
 }
 
 /* ================= اللاعبين ================= */
@@ -226,10 +314,26 @@ function playerSheet(id) {
   $('#pfav').onclick = () => {
     const nm = low(a.displayName);
     if (on) FAV.players = FAV.players.filter(p => !nm.includes(p.q));
-    else FAV.players.push({ lg: P.lg, team: P.tid, tid: P.tid, q: nm, ar: a.displayName });
-    save('fav', FAV); closeModal(); route(true);
+    else FAV.players.push({ lg: P.lg, tid: P.tid, q: nm, ar: a.displayName });
+    save('fav2', FAV); closeModal(); route(true);
   };
 }
+
+// يبحث عن اللاعب في ناديه المسجّل، ولو انتقل يبحث في باقي الدوريات ويحدّث مكانه
+const hasP = (a, q) => low(a.displayName).includes(q) || low(a.fullName).includes(q);
+async function findPlayer(p) {
+  let tid = p.tid;
+  if (!tid && p.team) tid = (await resolveFav({ lg: p.lg, q: p.team }).catch(() => null))?.id;
+  if (tid) { const a = (await roster(p.lg, tid).catch(() => [])).find(a => hasP(a, p.q)); if (a) return { a, lg: p.lg, tid, team: await teamLabel(p.lg, tid) }; }
+  for (const lg of ['tur.1', 'ksa.1', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1']) {
+    for (const t of await teamsOf(lg).catch(() => [])) {
+      const a = (await roster(lg, t.id).catch(() => [])).find(a => hasP(a, p.q));
+      if (a) { Object.assign(p, { lg, tid: String(t.id), team: low(t.displayName) }); save('fav2', FAV); return { a, lg, tid: String(t.id), team: tName(t) }; }
+    }
+  }
+  return null;
+}
+async function teamLabel(lg, tid) { const t = (await teamsOf(lg).catch(() => [])).find(t => String(t.id) === String(tid)); return t ? tName(t) : ''; }
 
 /* ================= واجهة عامة ================= */
 function openModal(h) { $('#mbody').innerHTML = h; $('#modal').hidden = false; }
@@ -298,12 +402,8 @@ async function vFav() {
   }));
   const pls = await Promise.all(FAV.players.map(async p => {
     try {
-      let tid = p.tid;
-      if (!tid) { const r = await resolveFav({ lg: p.lg, q: p.team }); tid = r?.id; }
-      if (!tid) return null;
-      const ros = await roster(p.lg, tid);
-      const a = ros.find(a => low(a.displayName || a.fullName).includes(p.q) || low(a.fullName).includes(p.q));
-      return a ? pCard(a, tName({ displayName: p.team }), p.lg, tid) : null;
+      const hit = await findPlayer(p);
+      return hit ? pCard(hit.a, hit.team, hit.lg, hit.tid) : `<div class="tile"><b>${esc(p.ar)}</b><span class="note">لم يُعثر عليه في قوائم الأندية المتاحة.</span></div>`;
     } catch { return null; }
   }));
   const ucl = await rangeEvents('uefa.champions', addDays(today0(), -3), addDays(today0(), 30)).catch(() => []);
@@ -316,8 +416,8 @@ async function vFav() {
   <h2>دوري أبطال أوروبا</h2>${ucl.length ? ucl.slice(0, 12).map(m => card(m)).join('') : '<p class="note">لا مباريات خلال الشهر القادم — <a href="#/league/uefa.champions/table" style="text-decoration:underline">شوف الترتيب</a>.</p>'}
   <h2>إدارة الاهتمامات</h2><div class="box"><p class="note" style="margin-top:0">افتح صفحة أي نادٍ واضغط «تابِع» لإضافته، أو أزله من هنا.</p>
    <div class="links">${FAV.teams.map((t, i) => `<button class="btn o" data-rm="${i}">إزالة ${esc(t.ar)}</button>`).join('')}<button class="btn o" id="reset">استعادة الاختيارات الأصلية</button></div></div>`;
-  app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { FAV.teams.splice(+b.dataset.rm, 1); save('fav', FAV); vFav(); });
-  $('#reset').onclick = () => { FAV = structuredClone(DEF_FAV); save('fav', FAV); vFav(); };
+  app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { FAV.teams.splice(+b.dataset.rm, 1); save('fav2', FAV); vFav(); });
+  $('#reset').onclick = () => { FAV = structuredClone(DEF_FAV); save('fav2', FAV); vFav(); };
 }
 
 function vLeagues() {
@@ -331,7 +431,7 @@ function vLeagues() {
 async function vLeague(lg, tab = 'matches', silent) {
   const L = LG[lg] || { n: lg, s: '' };
   const tabs = [['matches', 'المباريات'], ['table', 'الترتيب'], ['scorers', 'الهدافون'], ['news', 'الأخبار'], ['teams', 'الأندية']];
-  const head = `<div class="hero"><h1>${esc(L.n)}</h1><p>${esc(L.s)}</p></div>${subTabs('#/league/' + lg, tabs, tab)}`;
+  const head = `<div class="hero"><h1>${esc(L.n)}</h1><p>${esc(L.s)}${lg === EGY ? ' · النتائج تُحدَّث بعد نهاية كل مباراة' : ''}</p></div>${subTabs('#/league/' + lg, tabs.filter(t => lg !== EGY || t[0] !== 'news'), tab)}`;
   if (!silent) app.innerHTML = head + '<p class="load">جاري التحميل…</p>';
   let body = '';
   if (tab === 'matches') {
@@ -354,14 +454,15 @@ async function vLeague(lg, tab = 'matches', silent) {
       if (col && e.note?.description) notes.set(e.note.description, col);
       return `<tr class="${fid.includes(String(t.id)) || isFavTeam(t.id, low(t.displayName)) ? 'me' : ''}"><td class="rk" style="${col ? 'border-color:' + esc(col) : ''}">${esc(stat(e, 'rank') || i + 1)}</td><td class="tn"><a href="#/team/${lg}/${esc(t.id)}">${img(tLogo(t))}${esc(tName(t))}</a></td><td>${esc(stat(e, 'gamesPlayed'))}</td><td>${esc(stat(e, 'wins'))}</td><td>${esc(stat(e, 'ties'))}</td><td>${esc(stat(e, 'losses'))}</td><td class="hide-s" dir="ltr">${esc(stat(e, 'pointsFor'))}:${esc(stat(e, 'pointsAgainst'))}</td><td dir="ltr">${esc(stat(e, 'pointDifferential'))}</td><td class="pts">${esc(stat(e, 'points'))}</td></tr>`;
     }).join('')}</tbody></table></div>`).join('') + `<div class="notes">${[...notes].map(([d, c]) => `<span style="--c:${esc(c)}" class="en">${esc(d)}</span>`).join('')}</div>` : '<p class="empty">الترتيب غير متاح لهذه البطولة (بطولة خروج مغلوب أو لم تبدأ).</p>';
+    if (lg === EGY && gs.length) body += '<p class="note">الترتيب محسوب تلقائياً من نتائج كل الجولات، وقد يختلف مؤقتاً عن الرسمي في حالة المباريات المؤجلة أو خصم النقاط.</p>';
   }
   if (tab === 'scorers') {
     let cats = [];
-    try { const d = await get(`${API}${lg}/statistics`, 6e5); cats = (d.stats || d.statistics || []).filter(c => c.leaders?.length); } catch { }
+    if (lg !== EGY) try { const d = await get(`${API}${lg}/statistics`, 6e5); cats = (d.stats || d.statistics || []).filter(c => c.leaders?.length); } catch { }
     const lbl = c => /assist/i.test(c.name) ? 'أكثر صناعة للأهداف' : /goal|scor/i.test(c.name) ? 'الهدافون' : c.displayName || c.name;
     body = cats.length ? `<div class="two">${cats.slice(0, 2).map(c => {
       const max = Math.max(...c.leaders.map(x => +x.value || 0), 1);
-      return `<div><h2>${esc(lbl(c))}</h2><div class="bars">${c.leaders.slice(0, 15).map((x, i) => { const a = x.athlete || {}; return `<div class="br"><span class="n">${i + 1}</span><span class="who">${img(a.headshot?.href || a.headshot)}<span>${esc(a.displayName)}<small>${esc(tName(a.team) !== '—' ? tName(a.team) : '')}</small></span></span><span class="v">${esc(x.displayValue ?? x.value)}</span><span class="track"><i style="width:${(+x.value || 0) / max * 100}%"></i></span></div>`; }).join('')}</div></div>`;
+      return `<div><h2>${esc(lbl(c))}</h2><div class="bars">${c.leaders.slice(0, 15).map((x, i) => { const a = x.athlete || {}; return `<div class="br"><span class="n">${i + 1}</span><span class="who">${img(a.headshot?.href || a.headshot)}<span>${esc(a.displayName)}<small>${esc(tName(a.team) !== '—' ? tName(a.team) : '')}</small></span></span><span class="v">${esc(x.value != null ? Math.round(+x.value) : x.displayValue)}</span><span class="track"><i style="width:${(+x.value || 0) / max * 100}%"></i></span></div>`; }).join('')}</div></div>`;
     }).join('')}</div>` : '<p class="empty">قائمة الهدافين غير متاحة لهذه البطولة حالياً.</p>';
   }
   if (tab === 'news') body = newsGrid(await news(lg));
@@ -377,12 +478,12 @@ const newsGrid = list => list.length ? `<div class="news" style="margin-top:16px
 async function vTeam(lg, id, tab = 'overview') {
   const head0 = `<div class="hero"><p class="load" style="color:#fff">جاري تحميل النادي…</p></div>`;
   app.innerHTML = head0;
-  const d = await get(`${API}${lg}/teams/${id}`, 6e5);
+  const d = isS(id) ? await egyTeam(id) : await get(`${API}${lg}/teams/${id}`, 6e5);
   const t = d.team || {};
   const raw = low(t.displayName);
   const fi = FAV.teams.findIndex(f => IDS[f.q]?.id === String(id) || raw.includes(f.q));
   const color = t.color ? '#' + t.color : 'var(--pitch)';
-  const tabs = [['overview', 'نظرة عامة'], ['squad', 'اللاعبون'], ['matches', 'كل المباريات'], ['news', 'الأخبار']];
+  const tabs = [['overview', 'نظرة عامة'], ['squad', 'اللاعبون'], ['matches', 'كل المباريات'], ['news', 'الأخبار']].filter(x => !isS(id) || x[0] !== 'news');
   const head = `<div class="hero" style="background:${esc(color)}"><div class="th">${img(tLogo(t))}<div style="flex:1"><h1>${esc(tName(t))}</h1><p>${esc(t.displayName !== tName(t) ? t.displayName + ' · ' : '')}${esc(LG[lg]?.n || '')}${t.standingSummary ? ' · ' + esc(t.standingSummary) : ''}</p></div>
     <button class="star${fi >= 0 ? ' on' : ''}" id="tfav">${fi >= 0 ? 'تتابعه ✓' : 'تابِع النادي'}</button></div></div>${subTabs('#/team/' + lg + '/' + id, tabs, tab)}`;
   app.innerHTML = head + '<p class="load">جاري التحميل…</p>';
@@ -395,7 +496,7 @@ async function vTeam(lg, id, tab = 'overview') {
     else {
       const form = last.slice(0, 5).map(m => { const home = String(m.home.id) === String(id); const me = +(home ? m.home.score : m.away.score), op = +(home ? m.away.score : m.home.score); return me > op ? ['ف', 'var(--pitch2)'] : me < op ? ['خ', 'var(--red)'] : ['ت', 'var(--mute)']; });
       const rec = t.record?.items?.[0];
-      const kv = [['الترتيب', t.standingSummary], ['السجل', rec?.summary], ['الملعب', t.venue?.fullName || d.team?.franchise?.venue?.fullName], ['المدينة', t.location]].filter(x => x[1]);
+      const kv = [['الترتيب', t.standingSummary], ['السجل', rec?.summary], ['التأسيس', t.founded], ['الملعب', t.venue?.fullName || d.team?.franchise?.venue?.fullName], ['المدينة', t.location]].filter(x => x[1]);
       body = `${kv.length ? `<div class="kv">${kv.map(([k, v]) => `<div><small>${k}</small><b style="font-size:16px">${esc(v)}</b></div>`).join('')}</div>` : ''}
        ${form.length ? `<h2>آخر ${form.length} مباريات</h2><div class="links">${form.map(([l, c]) => `<span style="background:${c};color:#fff;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 18px Cairo">${l}</span>`).join('')}</div>` : ''}
        <div class="two"><div><h2>المباريات القادمة</h2>${next.slice(0, 5).map(m => card(m, 1)).join('') || '<p class="note">لا مباريات معلنة.</p>'}</div>
@@ -407,7 +508,7 @@ async function vTeam(lg, id, tab = 'overview') {
     const ros = await roster(lg, id);
     const g = {};
     ros.forEach(a => (g[posKey(a)] ||= []).push(a));
-    body = ros.length ? ['G', 'D', 'M', 'F'].filter(k => g[k]).map(k => `<h2>${POS[k]} <span class="sub">(${g[k].length})</span></h2><div class="pl">${g[k].sort((a, b) => (+a.jersey || 99) - (+b.jersey || 99)).map(a => pCard(a, tName(t), lg, id)).join('')}</div>`).join('') + '<p class="note">اضغط على أي لاعب لعرض بروفايله الكامل وإحصائياته.</p>' : '<p class="empty">قائمة اللاعبين غير متاحة.</p>';
+    body = ros.length ? ['G', 'D', 'M', 'F'].filter(k => g[k]).map(k => `<h2>${POS[k]} <span class="sub">(${g[k].length})</span></h2><div class="pl">${g[k].sort((a, b) => (+a.jersey || 99) - (+b.jersey || 99)).map(a => pCard(a, tName(t), lg, id)).join('')}</div>`).join('') + (ros[0]?.partial ? '<p class="note">مصدر بيانات الدوري المصري المجاني يعرض جزءاً من القائمة فقط (حتى 10 لاعبين).</p>' : '<p class="note">اضغط على أي لاعب لعرض بروفايله الكامل وإحصائياته.</p>') : '<p class="empty">قائمة اللاعبين غير متاحة.</p>';
   }
   if (tab === 'news') {
     let n = await news(lg, id).catch(() => []);
@@ -418,13 +519,28 @@ async function vTeam(lg, id, tab = 'overview') {
   $('#tfav').onclick = () => {
     if (fi >= 0) FAV.teams.splice(fi, 1);
     else { const q = raw; IDS[q] = { id: String(id), lg, logo: tLogo(t) }; save('ids', IDS); FAV.teams.push({ lg, q, ar: tName(t), c: color.startsWith('#') ? color : '' }); }
-    save('fav', FAV); vTeam(lg, id, tab);
+    save('fav2', FAV); vTeam(lg, id, tab);
   };
 }
 
 const MS_LBL = { possessionPct: 'الاستحواذ %', totalShots: 'التسديدات', shotsOnTarget: 'على المرمى', wonCorners: 'الركنيات', foulsCommitted: 'الأخطاء', offsides: 'التسلل', yellowCards: 'الإنذارات', redCards: 'الطرد', saves: 'التصديات', accuratePasses: 'تمريرات صحيحة', totalPasses: 'التمريرات', totalCrosses: 'العرضيات', effectiveTackles: 'افتكاك ناجح' };
+async function vMatchS(id) {
+  const d = await get(TS + 'lookupevent.php?id=' + sid(id), 6e4);
+  const x = d.events?.[0]; if (!x) throw new Error('المباراة غير موجودة');
+  const m = tsEv(x), h = m.home, a = m.away, lg = m.lg === EGY ? EGY : '';
+  const info = [['البطولة', x.strLeague], ['الجولة', x.intRound], ['الملعب', x.strVenue], ['المدينة', x.strCity], ['الحكم', x.strOfficial], ['الحضور', x.intSpectators], ['الموعد', fDay(m.date) + ' · ' + fTime(m.date)]].filter(v => v[1]);
+  const tl = (t, s) => lg ? `<a href="#/team/${lg}/${esc(s.id)}">${t}</a>` : `<div>${t}</div>`;
+  app.innerHTML = `<div class="hero"><p style="text-align:center;margin-bottom:12px">${esc(x.strLeague || '')}${m.note ? ' · ' + esc(m.note) : ''}</p>
+   <div class="score">${tl(img(h.logo.replace('/tiny', '')) + `<span class="sn">${esc(h.name)}</span>`, h)}
+   <div>${m.state === 'pre' ? `<div class="big" style="font-size:34px">${fTime(m.date)}</div><small>${fDay(m.date)}</small>` : `<div class="big sc"><span>${esc(h.score)}</span>-<span>${esc(a.score)}</span></div><small>${m.state === 'in' ? 'جارية' : 'انتهت'}</small>`}</div>
+   ${tl(img(a.logo.replace('/tiny', '')) + `<span class="sn">${esc(a.name)}</span>`, a)}</div></div>
+   <p class="note">تفاصيل الأحداث والتشكيل والإحصائيات غير متاحة مجاناً لهذه البطولة؛ النتيجة تتحدث بعد نهاية المباراة.</p>
+   <h2>أين تشاهد المباراة</h2><div class="box">${watchFor(lg || 'ts', [], h.name + ' ' + a.name)}${/^https?:/.test(x.strVideo || '') ? `<div class="links"><a class="btn g" href="${esc(x.strVideo)}" target="_blank" rel="noopener">فيديو الملخص</a></div>` : ''}</div>
+   <h2>معلومات</h2><div class="kv">${info.map(([k, v]) => `<div><small>${k}</small><b style="font-size:15px">${esc(v)}</b></div>`).join('')}</div>`;
+}
 async function vMatch(lg, id, silent) {
   if (!silent) app.innerHTML = '<p class="load">جاري تحميل المباراة…</p>';
+  if (isS(id)) return vMatchS(id);
   const d = await get(`${API}${lg}/summary?event=${id}`, 30000);
   const c = d.header?.competitions?.[0] || {};
   const m = ev({ id, date: c.date, status: c.status, competitions: [c] }, lg);
@@ -449,7 +565,7 @@ async function vMatch(lg, id, silent) {
   const h = m.home, a = m.away;
   app.innerHTML = `<div class="hero"><p style="text-align:center;margin-bottom:12px"><a href="#/league/${lg}/matches">${esc(LG[lg]?.n || '')}</a>${m.note ? ' · ' + esc(m.note) : ''}</p>
    <div class="score"><a href="#/team/${lg}/${esc(h.id)}">${img(h.logo)}<span class="sn">${esc(h.name)}</span></a>
-   <div>${m.state === 'pre' ? `<div class="big" style="font-size:34px">${fTime(m.date)}</div><small>${fDay(m.date)}</small>` : `<div class="big">${esc(h.score)} - ${esc(a.score)}</div>${m.state === 'in' ? `<span class="live" style="color:#fff">${esc(liveLbl(m))}</span>` : '<small>انتهت</small>'}`}</div>
+   <div>${m.state === 'pre' ? `<div class="big" style="font-size:34px">${fTime(m.date)}</div><small>${fDay(m.date)}</small>` : `<div class="big sc"><span>${esc(h.score)}</span>-<span>${esc(a.score)}</span></div>${m.state === 'in' ? `<span class="live" style="color:#fff">${esc(liveLbl(m))}</span>` : '<small>انتهت</small>'}`}</div>
    <a href="#/team/${lg}/${esc(a.id)}">${img(a.logo)}<span class="sn">${esc(a.name)}</span></a></div></div>
    ${m.state !== 'pre' ? `<h2>أحداث المباراة</h2><div class="box">${evH}</div>` : ''}
    ${stH ? `<h2>الإحصائيات</h2><div class="box">${stH}</div>` : ''}
