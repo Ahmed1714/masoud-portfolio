@@ -70,6 +70,8 @@ dialog>img{width:100%;height:100%;min-height:440px;max-height:80vh;object-fit:co
 .dBody{padding:58px 26px 22px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .dBody h2{font-size:30px;font-weight:800}.other{color:var(--mute);font-size:17px;margin-top:-8px}
 .fact{font-size:18px}.quiet{color:var(--mute)}.credit{font-size:13px;color:var(--mute);margin-top:auto;overflow-wrap:anywhere}
+.parts{display:flex;flex-wrap:wrap;gap:8px}.parts button{display:flex;align-items:center;gap:8px;min-height:44px;padding-inline:12px 16px;border:0;border-radius:99px;background:var(--card);font-weight:500;font-size:15px}
+.parts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.parts [aria-pressed=true]{background:var(--deep);color:#fff}
 .steps{display:flex;gap:10px;width:100%}.steps button{flex:1;min-height:46px;border-radius:99px;border:0;background:var(--card);font-weight:500}
 .x{position:absolute;z-index:3;top:10px;inset-inline-end:10px;width:44px;height:44px;border:0;border-radius:50%;background:var(--card);padding:12px}
 [hidden]{display:none!important}

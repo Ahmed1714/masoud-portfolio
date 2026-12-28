@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>أطلس أصوات الحيوانات</title>
-<meta name="claude:search" content="An illustrated atlas of animals in Arabic and English. Browse mammals, birds, reptiles, amphibians, insects, spiders, sea creatures and fish as large photo cards, and press play to hear real recordings of each one. Has search, a sound-only filter and a detail view with a short fact. Also called an animal sounds encyclopedia or wildlife soundboard.">
-<meta name="description" content="صور وأصوات حقيقية للحيوانات والطيور والزواحف والحشرات بالعربية والإنجليزية. Real photos and sounds of animals in Arabic and English.">
+<meta name="claude:search" content="An illustrated atlas of animals in Arabic and English. Browse mammals, birds, reptiles, amphibians, insects, spiders, sea creatures and fish as large photo cards, and press play to hear its name spoken in Arabic and in English, followed by a real recording of the animal. Has search, a sound-only filter and a detail view with a short fact. Also called an animal sounds encyclopedia or wildlife soundboard.">
+<meta name="description" content="صور وأصوات حقيقية وأسماء منطوقة للحيوانات والطيور والزواحف والحشرات بالعربية والإنجليزية. Real photos and sounds of animals, with names spoken in Arabic and English.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
@@ -43,6 +43,7 @@
     <h2 id="dName"></h2><p class="other" id="dOther"></p>
     <p class="fact" id="dFact"></p>
     <button class="big" id="dPlay"><span class="ico"></span><span id="dLabel"></span></button>
+    <div class="parts" id="dParts"></div>
     <p class="quiet" id="dQuiet"></p>
     <p class="credit" id="dCredit"></p>
     <div class="steps"><button id="dPrev"></button><button id="dNext"></button></div>
@@ -50,6 +51,7 @@
 </dialog>
 <audio id="au" preload="none"></audio>
 <script src="data.js"></script>
+<script src="names.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
