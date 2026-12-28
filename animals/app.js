@@ -18,6 +18,7 @@ const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorag
 const hashLang=()=>['ar','en'].find(x=>location.hash==='#'+x);
 let L=hashLang()||store('atlas-lang')||'ar', only=false, cur=null, hero=null, shown=[], open=null;
 const au=$('au'), by=Object.fromEntries(A.map(a=>[a.id,a])), O=()=>L==='ar'?'en':'ar', t=()=>T[L];
+const big=a=>`img/${a.id}${a.snd?'-l':''}.jpg`; // silent animals have one image
 const PICKS=['lion','elephant','wolf','rooster','nightingale','barn-owl','marsh-frog','alligator','cicada','humpback'].filter(i=>by[i]?.snd);
 const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u065f]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
 for(const a of A)a.key=norm([a.en,a.ar,a.sci].join(' '));
@@ -34,7 +35,7 @@ function list(){
  $('cats').innerHTML=`<button id="only" aria-pressed="${only}">${t().only}</button>`+G.map(g=>[g,shown.filter(a=>a.cat===g.id).length]).filter(x=>x[1]).map(([g,n])=>`<a href="#${g.id}">${g[L]} <span>${n}</span></a>`).join('');
  paint();spy();
 }
-function setHero(id){hero=id;const a=by[id];$('heroImg').src=`img/${id}-l.jpg`;$('heroImg').alt=a[L];
+function setHero(id){hero=id;const a=by[id];$('heroImg').src=big(a);$('heroImg').alt=a[L];
  $('picks').innerHTML=PICKS.map(i=>`<button data-pick="${i}" aria-pressed="${i===id}"><img src="img/${i}.jpg" alt="">${esc(by[i][L])}</button>`).join('');paint()}
 function text(){
  const d=document.documentElement;d.lang=L;d.dir=L==='ar'?'rtl':'ltr';document.title=t().title;
@@ -65,7 +66,7 @@ function toggle(id){
 au.addEventListener('ended',stop);
 au.addEventListener('timeupdate',()=>{const b=cur&&document.querySelector(`.play[data-play="${cur}"]`);if(b&&au.duration)b.style.setProperty('--p',100*au.currentTime/au.duration+'%')});
 
-function show(id){open=id;const a=by[id];$('dImg').src=`img/${id}-l.jpg`;$('dImg').alt=a[L];
+function show(id){open=id;const a=by[id];$('dImg').src=big(a);$('dImg').alt=a[L];
  $('dName').textContent=a[L];$('dOther').innerHTML=`<bdi lang="${O()}">${esc(a[O()])}</bdi> · <i dir="ltr">${esc(a.sci)}</i>`;$('dFact').textContent=a['f_'+L];
  $('dPlay').hidden=!a.snd;$('dQuiet').hidden=!!a.snd;$('dQuiet').textContent=a.quiet?t().quietL:t().norecL;
  $('dCredit').innerHTML=`${t().photo}: ${cr(a.img)}`+(a.snd?`<br>${t().sound}: ${cr(a.snd)}`:'');
