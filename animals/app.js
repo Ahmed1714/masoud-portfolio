@@ -1,5 +1,5 @@
 {
-const $=i=>document.getElementById(i), A=window.ANIMALS, G=window.GROUPS, NAMES=window.NAMES;
+const $=i=>document.getElementById(i), A=window.ANIMALS, G=window.GROUPS, CLIPS=window.CLIPS;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`), $$=q=>document.querySelectorAll(q);
 const T={
 ar:{title:'أطلس أصوات الحيوانات',search:'ابحث باسم الحيوان',other:'English',h1:'شاهد الحيوان واسمع اسمه وصوته',
@@ -8,8 +8,8 @@ ar:{title:'أطلس أصوات الحيوانات',search:'ابحث باسم ا�
  hear:n=>`اسمع: ${n}`,stop:'إيقاف',play:'الاسم والصوت',say:'اسمع الاسم',nar:'الاسم بالعربية',nen:'الاسم بالإنجليزية',nsnd:'صوت الحيوان',more:'المزيد عن',only:'بالصوت فقط',quiet:'لا صوت مسموع',norec:'لا يوجد تسجيل',
  quietL:'هذا الحيوان لا يصدر عادةً صوتًا يسمعه الإنسان بوضوح.',norecL:'لم نجد تسجيلًا حرًا وموثوقًا لصوت هذا الحيوان.',
  none:'لا توجد نتائج. جرّب اسمًا آخر أو ابحث بالإنجليزية.',results:'نتائج البحث',prev:'السابق',next:'التالي',close:'إغلاق',photo:'الصورة',sound:'الصوت',fail:'تعذر تشغيل الصوت',
- fh:'للأهل والمعلمين: مصادر الصور والأصوات',ft:'أسماء الحيوانات وصوت البطة أصوات مولّدة بالذكاء الاصطناعي من ElevenLabs، أما أصوات الحيوانات نفسها فتسجيلات حقيقية. الصور من موقع iNaturalist، والتسجيلات منه ومن أرشيف أصوات الحيوانات في متحف برلين للتاريخ الطبيعي (Tierstimmenarchiv)، وكلها بتراخيص المشاع الإبداعي. العناصر التي تحمل الرمز NC للاستخدام غير التجاري فقط. قُصّت الصور وصُغّرت، واختُصرت التسجيلات وضُبط مستوى صوتها.',animal:'الحيوان',
- game:'العب مع البطة',duck:'البطة، اضغط لتتكلم',hello:'أهلًا! أنا البطة. يلا نسمع أصوات الحيوانات!',who:'مين صاحب الصوت ده؟',find:n=>`يلا ندوّر على… ${n}`,fact:'أنا مين؟',good1:'برافو عليك!',good2:'صح كده! هايل!',bad:'لأ، مش ده. نجرّب تاني!',end:'خلّصنا! يلا نعدّ النجوم!',
+ fh:'للأهل والمعلمين: مصادر الصور والأصوات',ft:'أسماء الحيوانات وجُمل اللعبة أصوات مولّدة بالذكاء الاصطناعي من ElevenLabs، أما أصوات الحيوانات نفسها فتسجيلات حقيقية. الصور من موقع iNaturalist، والتسجيلات منه ومن أرشيف أصوات الحيوانات في متحف برلين للتاريخ الطبيعي (Tierstimmenarchiv)، وكلها بتراخيص المشاع الإبداعي. العناصر التي تحمل الرمز NC للاستخدام غير التجاري فقط. قُصّت الصور وصُغّرت، واختُصرت التسجيلات وضُبط مستوى صوتها.',animal:'الحيوان',
+ game:'لعبة: من صاحب الصوت؟',who:'من صاحب هذا الصوت؟',find:n=>`أين ${n}؟`,fact:'من أنا؟',good1:'أحسنت!',good2:'إجابة صحيحة!',bad:'ليس هذا، حاول مرة أخرى.',end:'انتهينا، هيا نعدّ النجوم!',
  again:'العب مرة أخرى',replay:'اسمع مرة أخرى',score:(n,m)=>`جمعت ${n} من ${m} نجوم`,scoreL:(n,m)=>`النجوم: ${n} من ${m}`},
 en:{title:'Animal sounds atlas',search:'Search for an animal',other:'العربية',h1:'See the animal, hear its name and sound',
  lead:['Press any picture to hear the animal’s name and sound.','Press play to hear the name in English, then Arabic, then the real sound. Press the picture to learn a fact.','Every animal in the atlas, with its scientific name, group and a fact.'],
@@ -17,8 +17,8 @@ en:{title:'Animal sounds atlas',search:'Search for an animal',other:'العرب�
  hear:n=>`Hear: ${n}`,stop:'Stop',play:'Name and sound',say:'Hear the name',nar:'Arabic name',nen:'English name',nsnd:'Animal sound',more:'More about',only:'With sound only',quiet:'No audible call',norec:'No recording',
  quietL:'This animal does not usually make a sound that people can clearly hear.',norecL:'We found no free, reliable recording of this animal.',
  none:'No matches. Try another name, or search in Arabic.',results:'Search results',prev:'Previous',next:'Next',close:'Close',photo:'Photo',sound:'Sound',fail:'Sound could not play',
- fh:'For parents and teachers: photo and sound sources',ft:'Animal names and the duck are AI-generated voices from ElevenLabs; the animal sounds themselves are real recordings. Photos come from iNaturalist. Recordings come from iNaturalist and the Animal Sound Archive (Tierstimmenarchiv) at the Museum für Naturkunde Berlin. All are under Creative Commons licences; items marked NC are for non-commercial use only. Photos were cropped and resized, and recordings were trimmed and levelled.',animal:'Animal',
- game:'Play with the duck',duck:'The duck. Press to hear her talk',hello:'Hello! I’m the duck. Let’s hear the animals!',who:'Who makes this sound?',find:n=>`Let’s find the… ${n}`,fact:'Who am I?',good1:'Well done!',good2:'That’s right! Amazing!',bad:'Not this one. Let’s try again!',end:'All done! Let’s count the stars!',
+ fh:'For parents and teachers: photo and sound sources',ft:'Animal names and the game’s phrases are AI-generated voices from ElevenLabs; the animal sounds themselves are real recordings. Photos come from iNaturalist. Recordings come from iNaturalist and the Animal Sound Archive (Tierstimmenarchiv) at the Museum für Naturkunde Berlin. All are under Creative Commons licences; items marked NC are for non-commercial use only. Photos were cropped and resized, and recordings were trimmed and levelled.',animal:'Animal',
+ game:'Game: whose sound is it?',who:'Who makes this sound?',find:n=>`Can you find this animal? ${n}`,fact:'Who am I?',good1:'Well done!',good2:'That’s right!',bad:'Not this one, try again.',end:'All done, let’s count the stars!',
  again:'Play again',replay:'Hear it again',score:(n,m)=>`You got ${n} of ${m} stars`,scoreL:(n,m)=>`Stars: ${n} of ${m}`}};
 const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
 const hashLang=()=>['ar','en'].find(x=>location.hash==='#'+x);
@@ -29,7 +29,6 @@ const nm=(a,l=L)=>lv===1&&a['k_'+l]||a[l];       // short names for the youngest
 const ICON={mammals:'lion',birds:'macaw',reptiles:'green-turtle',amphibians:'red-eyed',insects:'ladybird',invertebrates:'octopus',fish:'clownfish'}, HERO=['lion','toucan','lynx'], AGE=[['cat','elephant'],['panda','toucan'],['lynx','bee-eater']];
 const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u065f]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
 for(const a of A)a.key=norm([a.en,a.ar,a.k_en,a.k_ar,a.sci].join(' '));
-const DUCK=`<svg viewBox="0 0 220 254" aria-hidden="true"><g fill="url(#dy)"><path d="M108 40C96 30 78 26 70 6c18 2 32 12 40 26C104 18 106 6 112-6c8 12 10 24 6 38 6-12 16-22 32-24-4 18-20 26-34 34z"/><ellipse cx="110" cy="182" rx="80" ry="62"/><ellipse cx="34" cy="172" rx="20" ry="40" transform="rotate(24 34 172)"/><ellipse cx="186" cy="172" rx="20" ry="40" transform="rotate(-24 186 172)"/></g><ellipse cx="110" cy="146" rx="50" ry="14" fill="#c98600" opacity=".4"/><circle cx="110" cy="92" r="66" fill="url(#dy)"/><g fill="url(#do)"><ellipse cx="74" cy="238" rx="31" ry="14"/><ellipse cx="146" cy="238" rx="31" ry="14"/></g><g fill="#07100f"><ellipse cx="82" cy="86" rx="14" ry="18"/><ellipse cx="138" cy="86" rx="14" ry="18"/></g><g fill="#fff"><circle cx="87" cy="79" r="5.5"/><circle cx="143" cy="79" r="5.5"/><circle cx="78" cy="94" r="2.6"/><circle cx="134" cy="94" r="2.6"/></g><g fill="none" stroke="#3a2a08" stroke-width="4.5" stroke-linecap="round"><path d="M64 60q12-11 27-5M156 60q-12-11-27-5"/></g><path class="jaw" d="M86 118q24 9 48 0-4 20-24 20t-24-20z" fill="#b94d05"/><path d="M78 116c4-10 20-16 32-16s28 6 32 16c-8 9-20 11-32 11s-24-2-32-11z" fill="url(#do)"/><g fill="#fff"><ellipse cx="72" cy="48" rx="17" ry="8" opacity=".6" transform="rotate(-36 72 48)"/><ellipse cx="62" cy="160" rx="9" ry="20" opacity=".4" transform="rotate(26 62 160)"/></g></svg>`;
 const STAR='<path d="m12 1.8 3.1 6.6 7.1.9-5.200 5 1.300 7.100L12 17.900l-6.300 3.500 1.300-7.100-5.200-5 7.100-.9z"/>';
 
 function card(a){
@@ -55,8 +54,8 @@ function text(){
  const d=document.documentElement;d.lang=L;d.dir=L==='ar'?'rtl':'ltr';document.title=$('bt').textContent=t().title;
  $('q').placeholder=t().search;$('q').setAttribute('aria-label',t().search);
  $('lang').textContent=t().other;$('lang').href='#'+O();$('lang').lang=O();
- for(const k of['h1','ageQ','fh','ft','hello'])$(k).textContent=t()[k];
- $('gBtn').textContent=$('gBtn2').textContent=t().game;$('duck').setAttribute('aria-label',t().duck);
+ for(const k of['h1','ageQ','fh','ft'])$(k).textContent=t()[k];
+ $('gBtn').textContent=$('gBtn2').textContent=t().game;
  $('dPrev').textContent=t().prev;$('dNext').textContent=t().next;$('gAgain').textContent=t().again;
  for(const b of $$('[data-close]'))b.setAttribute('aria-label',t().close);
  $('ch').innerHTML=`<tr><th>${t().animal}</th><th>${t().photo}</th><th>${t().sound}</th></tr>`;
@@ -74,35 +73,46 @@ function paint(){
   for(const b of $$('[data-part]'))b.setAttribute('aria-pressed',cur===open&&part===b.dataset.part)}
 }
 
-// Spoken clips: one packed MP3 per language, cut by the byte lengths in names.js
-const packs={},clips={},SILENT='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
-const pack=l=>packs[l]??=fetch(`audio/names-${l}.mp3`).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>{let o=0;
-  for(const[id,n]of Object.entries(NAMES[l])){clips[l+id]=URL.createObjectURL(new Blob([b.slice(o,o+n)],{type:'audio/mpeg'}));o+=n}}).catch(e=>{delete packs[l];throw e});
-// a queue step is [language, clip] or ['snd', animal]
-const src=([k,id])=>k==='snd'?`audio/${id}.mp3`:clips[k+id];
-const said=(id,l)=>[l,lv===1&&NAMES[l]['~'+id]?'~'+id:id];
-let part=null,queue=[],pos=0,run=0,heard=false,done=null;
-const halt=()=>{run++;au.pause();cur=part=done=null;talk(false)};
+// Sound. audio/{id}.mp3 holds the spoken names and then the real sound; CLIPS (data.js) says where each part starts and ends.
+// Animals without a recording, and the game's phrases, are in names.js as base64 MP3s.
+// No fetch() here: the live page runs in a sandboxed frame, where fetching its own files is refused.
+const SILENT='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
+const voices=new Promise(ok=>{if(window.VOICE)return ok();$('voice').addEventListener('load',ok);$('voice').addEventListener('error',ok)});
+let part=null,queue=[],pos=0,run=0,heard=false,ready=false,since=0,done=null,clock;
+const say=k=>({v:`${L}_${k}`});
+function cut(id,...ks){ // parts that follow each other in the file play in one go
+ const out=[],c=CLIPS[id];for(const k of ks){if(!c){out.push({v:`${k}_${id}`,short:lv===1});continue}
+  const[a,b]=lv===1&&c[k+'1']||c[k],p=out.at(-1);if(p&&a>=p.b&&a-p.b<.6)p.b=b;else out.push({f:`audio/${id}.mp3`,a,b})}
+ return out}
+function halt(){run++;clearInterval(clock);au.pause();cur=part=done=null;ready=false}
 function stop(){halt();paint()}
-function talk(x){for(const d of $$('.duck'))d.classList.toggle('talk',!!x)}
-function start(id,p,steps,then){halt();cur=id;part=p;queue=steps;pos=0;heard=false;done=then||null;for(const b of $$('.play'))b.style.removeProperty('--p');paint();next()}
+function start(id,p,steps,then){halt();cur=id;part=p;queue=steps;pos=0;heard=false;done=then||null;for(const b of $$('.play'))b.style.removeProperty('--p');paint();clock=setInterval(tick,60);next()}
 function toggle(id,p='all'){
  if(cur===id&&part===p)return stop();
- start(id,p,p==='all'?[said(id,L),said(id,O()),...(by[id].snd?[['snd',id]]:[])]:[p==='snd'?['snd',id]:said(id,p)]);
+ start(id,p,p==='all'?cut(id,L,O(),...(by[id].snd?['snd']:[])):cut(id,p));
 }
 async function next(){
- const me=++run,s=queue[pos];
+ const me=++run,s=queue[pos];ready=false;
  if(!s){const ok=heard,id=cur,f=done;stop();if(!ok){const l=open===id?$('dLabel'):hero===id?$('heroLabel'):null;if(l)l.textContent=t().fail}if(f)f();return}
- talk(s[1][0]==='_');
  try{
-  if(!src(s)){if(!pos){au.src=SILENT;au.play().catch(()=>{})} // keeps the tap's permission to play while the clips load
-   await pack(s[0]);if(me!==run)return}
-  au.src=src(s);await au.play();heard=true;
+  if(s.v){
+   if(!window.VOICE){au.muted=false;au.src=SILENT;au.play().catch(()=>{});await voices;if(me!==run)return} // keeps the tap's permission to play
+   const b=s.short&&VOICE[s.v+'~']||VOICE[s.v];s.f='data:audio/mpeg;base64,'+b;s.a=0;s.b=1e3}
+  const jump=s.a>.3;au.muted=jump; // silent until the start point is reached
+  au.src=s.f+(jump?'#t='+s.a:'');
+  await au.play();if(me!==run)return;
+  if(jump&&Math.abs(au.currentTime-s.a)>.3)au.currentTime=s.a;
+  heard=ready=true;since=Date.now();
  }catch(e){if(me===run){pos++;next()}}
 }
-au.addEventListener('ended',()=>{if(cur&&au.src!==SILENT){pos++;next()}});
-au.addEventListener('timeupdate',()=>{const b=cur&&document.querySelector(`.play[data-play="${cur}"]`);if(b&&au.duration&&au.src!==SILENT)b.style.setProperty('--p',100*(pos+au.currentTime/au.duration)/queue.length+'%')});
-addEventListener('load',()=>setTimeout(()=>{pack(L).catch(()=>{});pack(O()).catch(()=>{})},600));
+function tick(){
+ const s=queue[pos],n=au.currentTime;if(!cur||!ready||!s)return;
+ if(au.muted&&!au.seeking&&(n>=s.a-.1||Date.now()-since>2500))au.muted=false;
+ const b=document.querySelector(`.play[data-play="${cur}"]`);if(b)b.style.setProperty('--p',100*(pos+Math.min(1,Math.max(0,(n-s.a)/((s.v?au.duration||2:s.b)-s.a))))/queue.length+'%');
+ if(n>=s.b){pos++;next()}
+}
+au.addEventListener('timeupdate',tick);
+au.addEventListener('ended',()=>{if(cur&&ready){pos++;next()}});
 
 function show(id){open=id;const a=by[id],g=G.find(g=>g.id===a.cat);$('dImg').src=big(a);$('dImg').alt=nm(a);
  $('dName').textContent=nm(a);$('dOther').innerHTML=`<bdi lang="${O()}">${esc(nm(a,O()))}</bdi>`+(lv===3?` · <i dir="ltr" lang="la">${esc(a.sci)}</i><br>${g[L]} · ${g.subs.find(s=>s.id===a.sub)[L]}`:'');$('dFact').textContent=a['f_'+L];
@@ -126,7 +136,7 @@ function play(){
  $('gEnd').hidden=true;$('gOpts').hidden=$('gHear').hidden=false;if(!$('game').open)$('game').showModal();ask();
 }
 function stars(){$('gStars').innerHTML=Q.list.map((_,i)=>`<svg viewBox="0 0 24 24" class="${i in Q.stars?Q.stars[i]?'got':'miss':''}">${STAR}</svg>`).join('');$('gStars').setAttribute('aria-label',t().scoreL(Q.stars.filter(Boolean).length,Q.list.length))}
-const askSteps=q=>q.k==='snd'?[[L,'_who'],['snd',q.a.id]]:q.k==='find'?[[L,'_find'],said(q.a.id,L)]:[[L,'_fact']];
+const askSteps=q=>q.k==='snd'?[say('who'),...cut(q.a.id,'snd')]:q.k==='find'?[say('find'),...cut(q.a.id,L)]:[say('fact')];
 const asking=()=>{const q=Q.list[Q.i];$('gAsk').textContent=q.k==='snd'?t().who:q.k==='find'?t().find(nm(q.a)):t().fact};
 function ask(){const q=Q.list[Q.i];Q.miss=false;Q.won=false;stars();
  asking();$('gFact').textContent=q.k==='fact'?q.a['f_'+L]:'';
@@ -134,10 +144,10 @@ function ask(){const q=Q.list[Q.i];Q.miss=false;Q.won=false;stars();
  $('gOpts').innerHTML=q.o.map(a=>`<button data-pick="${a.id}"><img src="img/${a.id}.jpg" alt=""><span>${esc(nm(a))}</span></button>`).join('');
  start('?','ask',askSteps(q))}
 function pick(b){const q=Q.list[Q.i];if(Q.won||b.disabled)return;
- if(b.dataset.pick!==q.a.id){Q.miss=true;b.disabled=true;b.classList.add('wrong');$('gAsk').textContent=$('gLive').textContent=t().bad;return start('duck','bad',[[L,'_bad']],asking)}
+ if(b.dataset.pick!==q.a.id){Q.miss=true;b.disabled=true;b.classList.add('wrong');$('gAsk').textContent=$('gLive').textContent=t().bad;return start('!','bad',[say('bad')],asking)}
  Q.won=true;Q.stars[Q.i]=!Q.miss;b.classList.add('right');stars();const g=Q.i%2?'good2':'good1';$('gAsk').textContent=t()[g];$('gLive').textContent=t()[g]+' '+nm(q.a);
- start('duck','good',[[L,'_'+g],said(q.a.id,L),...(q.k==='snd'||!q.a.snd?[]:[['snd',q.a.id]])],()=>{timer=setTimeout(()=>{if(++Q.i<Q.list.length)ask();else finish()},600)})}
-function finish(){const n=Q.stars.filter(Boolean).length;$('gOpts').hidden=$('gHear').hidden=true;$('gFact').textContent='';$('gEnd').hidden=false;$('gAsk').textContent=t().end;$('gScore').textContent=t().score(n,Q.list.length);start('duck','end',[[L,'_end']]);$('gAgain').focus()}
+ start('!','good',[say(g),...cut(q.a.id,L,...(q.k==='snd'||!q.a.snd?[]:['snd']))],()=>{timer=setTimeout(()=>{if(++Q.i<Q.list.length)ask();else finish()},600)})}
+function finish(){const n=Q.stars.filter(Boolean).length;$('gOpts').hidden=$('gHear').hidden=true;$('gFact').textContent='';$('gEnd').hidden=false;$('gAsk').textContent=t().end;$('gScore').textContent=t().score(n,Q.list.length);start('!','end',[say('end')]);$('gAgain').focus()}
 $('gHear').onclick=()=>cur==='?'?stop():Q.won||(asking(),start('?','ask',askSteps(Q.list[Q.i])));
 $('gAgain').onclick=play;$('game').addEventListener('close',()=>{clearTimeout(timer);stop()});
 
@@ -156,7 +166,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-play],[dat
  else if('close'in d)b.closest('dialog').close();
  else{only=!only;list()}});
 $('heroPlay').onclick=()=>toggle(hero);$('dPlay').onclick=()=>toggle(open);
-$('duck').innerHTML=$('gDuck').innerHTML=DUCK;$('duck').onclick=()=>cur==='duck'?stop():start('duck','hello',[[L,'_hello']]);
 $('dPrev').onclick=()=>step(-1);$('dNext').onclick=()=>step(1);
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 $('dlg').addEventListener('close',()=>{if(cur===open)stop();open=null});

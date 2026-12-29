@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>أطلس أصوات الحيوانات</title>
-<meta name="claude:search" content="A bright animal atlas for children in Arabic and English, in teal and yellow with a rubber duck as host. Pick an age (3 to 6, 7 to 10, 11 to 15) to see more animals and detail, then press a photo to hear its name in both languages and its real sound. Has a guess-the-animal listening game, search and short facts. Also called a kids animal soundboard or animal encyclopedia.">
+<meta name="claude:search" content="A bright animal atlas for children in Arabic and English, in teal and yellow. Pick an age (3 to 6, 7 to 10, 11 to 15) to see more animals and detail, then press a photo to hear its name in both languages and its real sound. Has a guess-the-animal listening game, search and short facts. Also called a kids animal soundboard or animal encyclopedia.">
 <meta name="description" content="صور وأصوات حقيقية وأسماء منطوقة للحيوانات، للأطفال من 3 إلى 15 سنة. Real animal photos, sounds and spoken names for children aged 3 to 15.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#3CD8CC">
@@ -13,11 +13,6 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg class="defs" aria-hidden="true"><defs>
-  <radialGradient id="dy" cx=".36" cy=".26" r=".85"><stop offset="0" stop-color="#ffec8a"/><stop offset=".42" stop-color="#f4c009"/><stop offset="1" stop-color="#d99400"/></radialGradient>
-  <linearGradient id="do" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a3d"/><stop offset="1" stop-color="#e5680a"/></linearGradient>
-</defs></svg>
-
 <header class="top">
   <a class="brand" href="#" id="brand"><b dir="ltr">MASOUD.STUDIO</b><span id="bt"></span></a>
   <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="q" type="search" autocomplete="off"></label>
@@ -32,8 +27,6 @@
   </div>
   <div class="scene">
     <div class="poster"><img id="heroImg" alt=""></div>
-    <button class="duck" id="duck"></button>
-    <p class="say" id="hello"></p>
   </div>
 </section>
 <section class="floor"><h2 id="ageQ"></h2><div class="ages" id="ages"></div></section>
@@ -66,7 +59,7 @@
 <dialog id="game" aria-labelledby="gAsk">
   <button class="x" data-close><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
   <div class="stars" id="gStars" role="img"></div>
-  <div class="ask"><div class="duck" id="gDuck"></div><div class="say"><p id="gAsk"></p><p id="gFact"></p><button class="big" id="gHear"><span class="ico"></span><span id="gHearL"></span></button></div></div>
+  <div class="ask"><div class="say"><p id="gAsk"></p><p id="gFact"></p><button class="big" id="gHear"><span class="ico"></span><span id="gHearL"></span></button></div></div>
   <div class="opts" id="gOpts"></div>
   <div class="end" id="gEnd" hidden><p id="gScore"></p><button class="big" id="gAgain"></button></div>
   <p class="sr" id="gLive" aria-live="polite"></p>
@@ -74,7 +67,7 @@
 
 <audio id="au" preload="none"></audio>
 <script src="data.js"></script>
-<script src="names.js"></script>
+<script src="names.js" id="voice" async></script>
 <script src="app.js"></script>
 </body>
 </html>
